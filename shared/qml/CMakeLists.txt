@@ -86,7 +86,13 @@ qt_add_qml_module(kos_ui
         controls/LiquidNavBar.qml
         controls/LiquidTextField.qml
         controls/LiquidSegmentedControl.qml
+        controls/LiquidSpinBox.qml
+        controls/LiquidMenu.qml
+        controls/LiquidMenuItem.qml
+        controls/LiquidColorPopover.qml
+        controls/LiquidFontPopover.qml
         controls/SelectionHighlight.qml
+        controls/VisionGlass.qml
     RESOURCES
         controls/shaders/liquid_popover.vert
         controls/shaders/liquid_popover.frag

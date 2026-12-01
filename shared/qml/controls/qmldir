@@ -31,3 +31,9 @@ LiquidPopoverSurface 1.0 LiquidPopoverSurface.qml
 LiquidContentPopover 1.0 LiquidContentPopover.qml
 
 LiquidFilePicker 1.0 LiquidFilePicker.qml
+LiquidSpinBox 1.0 LiquidSpinBox.qml
+LiquidMenu 1.0 LiquidMenu.qml
+LiquidMenuItem 1.0 LiquidMenuItem.qml
+LiquidColorPopover 1.0 LiquidColorPopover.qml
+LiquidFontPopover 1.0 LiquidFontPopover.qml
+VisionGlass 1.0 VisionGlass.qml
