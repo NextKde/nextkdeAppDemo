@@ -60,10 +60,10 @@ Item {
         visible: root.shadowEnabled
         radius: root.effectiveRadius
         shadowColor: "#000000"
-        shadowOpacity: 0.36
-        softness: 28
-        spread: 28
-        offset: Qt.vector2d(0, 8)
+        shadowOpacity: 0.22
+        softness: 6
+        spread: 24
+        offset: Qt.vector2d(0, 4)
     }
 
     // 2. Blurred + vibrancy-boosted background, adaptive tint, and top sheen
