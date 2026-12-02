@@ -23,8 +23,6 @@ Item {
     property color surfaceColor: Foundation.AppTheme.controlBackground
     property color dividerColor: Foundation.AppTheme.border
     property color normalIconColor: Foundation.AppTheme.dark ? "#F5F7FA" : "#14161A"
-    property color glassTintColor: Foundation.AppTheme.dark ? LiquidStyle.controlFillCenterDark : LiquidStyle.controlFillCenter
-    property real glassTintStrength: LiquidStyle.controlFillOpacity
 
     signal triggered(int index)
 
@@ -44,8 +42,6 @@ Item {
         backdrop: root.backdrop
         shadowEnabled: root.shadowEnabled
         surfaceColor: root.surfaceColor
-        glassTintColor: root.glassTintColor
-        glassTintStrength: root.glassTintStrength
         cornerRadius: root.stacked ? Math.min(width, height) / 2
             : (root.materialForm ? 6 : Math.min(width, height) / 2)
     }
