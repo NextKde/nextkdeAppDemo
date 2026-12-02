@@ -67,6 +67,8 @@ Button {
     property color iconColor: textColor
     property color surfaceColor: Foundation.AppTheme.compactDesign ? Foundation.AppTheme.controlBackground
         : root.darkAppearance ? "#20252f" : "#ffffff"
+    property color glassTintColor: root.darkAppearance ? LiquidStyle.controlFillCenterDark : LiquidStyle.controlFillCenter
+    property real glassTintStrength: LiquidStyle.controlFillOpacity
     property color accentColor: Foundation.AppTheme.accent
     property color focusRingColor: Foundation.AppTheme.focusRing
     property bool keyboardFocusOnly: false
@@ -213,8 +215,8 @@ Button {
         backdrop: root.materialForm ? null : root.backdrop
         reflectionStrength: root.adaptiveGlass ? .12 : root.hovered ? root._intensity.hoverReflection : root._intensity.reflection
         Behavior on reflectionStrength { NumberAnimation { duration: root.reduceMotion ? 0 : Foundation.AppTheme.motionFast } }
-        tintColor: root.highlighted || root.checked ? root.accentColor : root.darkAppearance ? LiquidStyle.controlFillCenterDark : LiquidStyle.controlFillCenter
-        tintStrength: root.highlighted || root.checked ? 0.24 : LiquidStyle.controlFillOpacity
+        tintColor: root.highlighted || root.checked ? root.accentColor : root.glassTintColor
+        tintStrength: root.highlighted || root.checked ? 0.24 : root.glassTintStrength
         Behavior on tintStrength {
             NumberAnimation { duration: root.reduceMotion ? 0 : Foundation.AppTheme.motionFast }
         }
