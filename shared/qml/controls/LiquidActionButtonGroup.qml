@@ -11,9 +11,11 @@ Item {
     property var labels: []
     property var objectNames: []
     property var enabledActions: []
+    property var checkedActions: []
     property int buttonSize: LiquidStyle.toolbarButtonHeight
     property real iconSize: LiquidStyle.toolbarIconSize
     property bool stacked: false
+    property bool vertical: false
     property bool materialForm: ControlForm.materialForm
     property LiquidBackdrop backdrop: LiquidStyle.backdropForItem(root, root.Window.window)
     property color surfaceColor: Foundation.AppTheme.controlBackground
@@ -21,8 +23,12 @@ Item {
 
     signal triggered(int index)
 
-    implicitWidth: stacked ? icons.length * 52 : icons.length * buttonSize
-    implicitHeight: stacked ? 38 : buttonSize
+    readonly property int count: icons.length
+    readonly property int cellWidth: stacked ? 52 : buttonSize
+    readonly property int cellHeight: stacked ? 38 : buttonSize
+
+    implicitWidth: vertical ? cellWidth : count * cellWidth
+    implicitHeight: vertical ? count * cellHeight : cellHeight
     clip: true
 
     // One shared material keeps the buttons visually joined.
@@ -33,19 +39,23 @@ Item {
         materialForm: root.materialForm
         backdrop: root.backdrop
         surfaceColor: root.surfaceColor
-        cornerRadius: root.stacked ? height / 2 : (root.materialForm ? 6 : height / 2)
+        cornerRadius: root.stacked ? Math.min(width, height) / 2
+            : (root.materialForm ? 6 : Math.min(width, height) / 2)
     }
 
-    Row {
+    Grid {
         anchors.fill: parent
+        columns: root.vertical ? 1 : Math.max(1, root.count)
+        rows: root.vertical ? Math.max(1, root.count) : 1
         spacing: 0
 
         Repeater {
-            model: root.icons.length
+            model: root.count
             delegate: Item {
                 required property int index
-                width: root.stacked ? 52 : root.buttonSize
-                height: root.stacked ? 38 : root.buttonSize
+                readonly property bool isChecked: root.checkedActions.length > index && root.checkedActions[index] === true
+                width: root.cellWidth
+                height: root.cellHeight
 
                 LiquidActionButton {
                     id: action
@@ -62,21 +72,28 @@ Item {
                     stackedText: root.labels[index] || ""
                     iconName: root.icons[index]
                     iconSize: root.iconSize
-                    iconColor: !enabled ? Foundation.AppTheme.disabledText : root.materialForm
-                        ? (Foundation.AppTheme.dark ? Foundation.AppTheme.text : "#000000")
-                        : (Foundation.AppTheme.dark ? "#D6D6DA" : "#55555A")
+                    iconColor: isChecked ? "#FFFFFF"
+                        : !enabled ? Foundation.AppTheme.disabledText
+                        : root.materialForm
+                            ? (Foundation.AppTheme.dark ? Foundation.AppTheme.text : "#000000")
+                            : (Foundation.AppTheme.dark ? "#D6D6DA" : "#55555A")
                     // Extend the inner end past its cell and clip it there:
                     // only the group's two outside ends remain rounded.
                     background: Item {
                         clip: true
                         Rectangle {
-                            readonly property bool outerEnd: index === 0 || index === root.icons.length - 1
-                            radius: outerEnd ? (root.stacked ? height / 2 : (root.materialForm ? 6 : height / 2)) : 0
-                            x: index > 0 && index === root.icons.length - 1 ? -radius : 0
-                            width: parent.width + (outerEnd && root.icons.length > 1 ? radius : 0)
-                            height: parent.height
-                            color: Foundation.AppTheme.text
-                            opacity: !action.enabled ? 0 : action.down ? .13 : action.hovered ? .07 : 0
+                            readonly property bool outerEnd: index === 0 || index === root.count - 1
+                            readonly property real endRadius: root.stacked ? Math.min(parent.width, parent.height) / 2
+                                : (root.materialForm ? 6 : Math.min(parent.width, parent.height) / 2)
+                            radius: outerEnd ? endRadius : 0
+                            x: !root.vertical && index > 0 && index === root.count - 1 ? -radius : 0
+                            y: root.vertical && index > 0 && index === root.count - 1 ? -radius : 0
+                            width: parent.width + (!root.vertical && outerEnd && root.count > 1 ? radius : 0)
+                            height: parent.height + (root.vertical && outerEnd && root.count > 1 ? radius : 0)
+                            color: isChecked ? Foundation.AppTheme.accent : Foundation.AppTheme.text
+                            opacity: !action.enabled ? 0
+                                : isChecked ? (action.down ? 0.96 : action.hovered ? 0.92 : 0.85)
+                                : action.down ? .13 : action.hovered ? .07 : 0
                             antialiasing: true
                         }
                     }
@@ -97,9 +114,11 @@ Item {
 
                 Rectangle {
                     anchors.left: parent.left
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 1
-                    height: parent.height - 10
+                    anchors.top: root.vertical ? parent.top : undefined
+                    anchors.verticalCenter: root.vertical ? undefined : parent.verticalCenter
+                    anchors.horizontalCenter: root.vertical ? parent.horizontalCenter : undefined
+                    width: root.vertical ? parent.width - 10 : 1
+                    height: root.vertical ? 1 : parent.height - 10
                     color: root.dividerColor
                     visible: index > 0
                 }
