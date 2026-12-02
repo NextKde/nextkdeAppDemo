@@ -16,10 +16,13 @@ Item {
     property real iconSize: LiquidStyle.toolbarIconSize
     property bool stacked: false
     property bool vertical: false
+    property bool showDividers: true
+    property bool shadowEnabled: false
     property bool materialForm: ControlForm.materialForm
     property LiquidBackdrop backdrop: LiquidStyle.backdropForItem(root, root.Window.window)
     property color surfaceColor: Foundation.AppTheme.controlBackground
     property color dividerColor: Foundation.AppTheme.border
+    property color normalIconColor: Foundation.AppTheme.dark ? "#F5F7FA" : "#14161A"
 
     signal triggered(int index)
 
@@ -29,7 +32,6 @@ Item {
 
     implicitWidth: vertical ? cellWidth : count * cellWidth
     implicitHeight: vertical ? count * cellHeight : cellHeight
-    clip: true
 
     // One shared material keeps the buttons visually joined.
     LiquidActionButton {
@@ -38,6 +40,7 @@ Item {
         Accessible.ignored: true
         materialForm: root.materialForm
         backdrop: root.backdrop
+        shadowEnabled: root.shadowEnabled
         surfaceColor: root.surfaceColor
         cornerRadius: root.stacked ? Math.min(width, height) / 2
             : (root.materialForm ? 6 : Math.min(width, height) / 2)
@@ -74,26 +77,16 @@ Item {
                     iconSize: root.iconSize
                     iconColor: isChecked ? "#FFFFFF"
                         : !enabled ? Foundation.AppTheme.disabledText
-                        : root.materialForm
-                            ? (Foundation.AppTheme.dark ? Foundation.AppTheme.text : "#000000")
-                            : (Foundation.AppTheme.dark ? "#D6D6DA" : "#55555A")
-                    // Extend the inner end past its cell and clip it there:
-                    // only the group's two outside ends remain rounded.
+                        : root.normalIconColor
                     background: Item {
-                        clip: true
                         Rectangle {
-                            readonly property bool outerEnd: index === 0 || index === root.count - 1
-                            readonly property real endRadius: root.stacked ? Math.min(parent.width, parent.height) / 2
-                                : (root.materialForm ? 6 : Math.min(parent.width, parent.height) / 2)
-                            radius: outerEnd ? endRadius : 0
-                            x: !root.vertical && index > 0 && index === root.count - 1 ? -radius : 0
-                            y: root.vertical && index > 0 && index === root.count - 1 ? -radius : 0
-                            width: parent.width + (!root.vertical && outerEnd && root.count > 1 ? radius : 0)
-                            height: parent.height + (root.vertical && outerEnd && root.count > 1 ? radius : 0)
+                            anchors.fill: parent
+                            anchors.margins: 3
+                            radius: Math.min(width, height) / 2
                             color: isChecked ? Foundation.AppTheme.accent : Foundation.AppTheme.text
                             opacity: !action.enabled ? 0
-                                : isChecked ? (action.down ? 0.96 : action.hovered ? 0.92 : 0.85)
-                                : action.down ? .13 : action.hovered ? .07 : 0
+                                : isChecked ? (action.down ? 0.96 : 0.92)
+                                : action.down ? 0.14 : action.hovered ? 0.08 : 0
                             antialiasing: true
                         }
                     }
@@ -104,8 +97,8 @@ Item {
 
                 Rectangle {
                     anchors.fill: parent
-                    anchors.margins: 2
-                    radius: 4
+                    anchors.margins: 3
+                    radius: Math.min(width, height) / 2
                     color: "transparent"
                     border.width: 2
                     border.color: Foundation.AppTheme.focusRing
@@ -120,7 +113,7 @@ Item {
                     width: root.vertical ? parent.width - 10 : 1
                     height: root.vertical ? 1 : parent.height - 10
                     color: root.dividerColor
-                    visible: index > 0
+                    visible: root.showDividers && index > 0
                 }
             }
         }
