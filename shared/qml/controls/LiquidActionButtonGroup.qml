@@ -12,6 +12,7 @@ Item {
     property var objectNames: []
     property var enabledActions: []
     property var checkedActions: []
+    property var menuActions: []
     property int buttonSize: LiquidStyle.toolbarButtonHeight
     property real iconSize: LiquidStyle.toolbarIconSize
     property bool stacked: false
@@ -31,8 +32,8 @@ Item {
     readonly property int cellWidth: stacked ? 52 : buttonSize
     readonly property int cellHeight: stacked ? 38 : buttonSize
 
-    implicitWidth: vertical ? cellWidth : count * cellWidth
-    implicitHeight: vertical ? count * cellHeight : cellHeight
+    implicitWidth: vertical ? cellWidth : actionGrid.implicitWidth
+    implicitHeight: vertical ? actionGrid.implicitHeight : cellHeight
 
     // One shared material keeps the buttons visually joined.
     LiquidActionButton {
@@ -49,6 +50,7 @@ Item {
     }
 
     Grid {
+        id: actionGrid
         anchors.fill: parent
         columns: root.vertical ? 1 : Math.max(1, root.count)
         rows: root.vertical ? Math.max(1, root.count) : 1
@@ -59,7 +61,8 @@ Item {
             delegate: Item {
                 required property int index
                 readonly property bool isChecked: root.checkedActions.length > index && root.checkedActions[index] === true
-                width: root.cellWidth
+                readonly property bool hasMenu: root.menuActions.length > index && root.menuActions[index] === true
+                width: root.vertical ? root.cellWidth : (hasMenu ? root.cellWidth + 10 : root.cellWidth)
                 height: root.cellHeight
 
                 LiquidActionButton {
@@ -73,6 +76,7 @@ Item {
                     cornerRadius: 0
                     focusRingColor: "transparent"
                     iconOnly: !root.stacked
+                    hasMenu: parent.hasMenu
                     stacked: root.stacked
                     stackedText: root.labels[index] || ""
                     iconName: root.icons[index]

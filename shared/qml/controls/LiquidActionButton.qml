@@ -49,6 +49,9 @@ Button {
     property real cornerRadius: stacked ? height / 2 : !materialForm ? height / 2
         : (Foundation.AppTheme.compactDesign && height < 28 ? 6 : height / 2)
     property bool iconOnly: false
+    property bool hasMenu: false
+    readonly property real _menuChevronSize: 10
+    readonly property real _menuChevronSpacing: root.iconName.length ? 2 : 4
     property bool toolbarAction: false
     property bool stacked: false          // 图标在上、文字在下
     property string stackedText: ""
@@ -96,7 +99,8 @@ Button {
         restoreMode: Binding.RestoreBindingOrValue
     }
     implicitWidth: stacked ? Math.max(56, stackedTextItem.implicitWidth + 22)
-        : iconOnly ? implicitHeight : Math.max(toolbarAction ? 2 * LiquidStyle.toolbarButtonHeight : 76,
+        : iconOnly ? (hasMenu ? implicitHeight + 10 : implicitHeight)
+        : Math.max(toolbarAction ? 2 * LiquidStyle.toolbarButtonHeight : 76,
             contentItem.implicitWidth + leftPadding + rightPadding)
     leftPadding: stacked ? 0 : iconOnly ? 0 : Foundation.AppTheme.compactDesign ? 12 : 14
     rightPadding: stacked ? 0 : iconOnly ? 0 : Foundation.AppTheme.compactDesign ? 12 : 14
@@ -105,26 +109,41 @@ Button {
     // 禁用靠文字色表达，不整块降透明度
     opacity: 1
     contentItem: Item {
-        implicitWidth: root.iconName.length ? root.iconSize : caption.implicitWidth
-        implicitHeight: Math.max(caption.implicitHeight, root.iconName.length ? root.iconSize : 0)
-        Label {
-            id: caption
-            anchors.fill: parent
-            visible: !root.iconName.length
-            text: root.text
-            font: root.font
-            color: root.textColor
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
-            elide: root.iconOnly ? Text.ElideNone : Text.ElideRight
-        }
-        VectorIcon {
+        id: buttonContent
+        readonly property real chevronExtra: root.hasMenu ? (root._menuChevronSpacing + root._menuChevronSize) : 0
+        implicitWidth: (root.iconName.length ? root.iconSize : caption.implicitWidth) + chevronExtra
+        implicitHeight: Math.max(caption.implicitHeight, root.iconName.length ? root.iconSize : 0, root.hasMenu ? root._menuChevronSize : 0)
+        Row {
             anchors.centerIn: parent
-            visible: root.iconName.length > 0
-            filled: root.iconFilled
-            name: root.iconName
-            size: root.iconSize
-            color: root.iconColor
+            spacing: root._menuChevronSpacing
+            Label {
+                id: caption
+                anchors.verticalCenter: parent.verticalCenter
+                visible: !root.iconName.length
+                width: visible ? Math.min(implicitWidth, Math.max(0, buttonContent.width - buttonContent.chevronExtra)) : 0
+                text: root.text
+                font: root.font
+                color: root.textColor
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+                elide: root.iconOnly ? Text.ElideNone : Text.ElideRight
+            }
+            VectorIcon {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: root.iconName.length > 0
+                filled: root.iconFilled
+                name: root.iconName
+                size: root.iconSize
+                color: root.iconColor
+            }
+            VectorIcon {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: root.hasMenu
+                name: "chevron_down"
+                size: root._menuChevronSize
+                color: root.iconName.length > 0 ? root.iconColor : root.textColor
+                opacity: root.enabled ? 0.72 : 1
+            }
         }
     }
     property Item _stackedContent: Item {
