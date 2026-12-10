@@ -225,6 +225,7 @@ Item {
                 font.pixelSize: root.plainTrigger ? 13 : Foundation.AppTheme.compactDesign ? Foundation.AppTheme.compactControlFontSize : 13
                 font.weight: root.plainTrigger ? Font.Normal : Font.Medium
                 elide: Text.ElideRight
+                renderType: Foundation.AppTheme.textRenderType(label)
             }
             Item {
                 id: chevron
@@ -441,6 +442,7 @@ Item {
                             visible: color.a > 0
                         }
                         Text {
+                            id: optionLabel
                             anchors.left: parent.left
                             anchors.leftMargin: 28 + root.colorMarkerSpace
                             anchors.right: parent.right
@@ -451,6 +453,7 @@ Item {
                             color: choiceDelegate.blueActive ? "#ffffff" : root.popupTextColor
                             font.pixelSize: Foundation.AppTheme.compactDesign ? Foundation.AppTheme.compactControlFontSize : 13
                             font.weight: root.popupFontWeight
+                            renderType: Foundation.AppTheme.textRenderType(optionLabel)
                         }
                         VectorIcon {
                             anchors.left: parent.left

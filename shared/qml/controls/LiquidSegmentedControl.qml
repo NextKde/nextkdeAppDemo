@@ -254,6 +254,7 @@ Item {
             }
 
             Text {
+                id: labelText
                 anchors.centerIn: parent
                 width: Math.max(0, parent.width - 16)
                 horizontalAlignment: Text.AlignHCenter
@@ -265,6 +266,7 @@ Item {
                 font.weight: segmentDelegate.index === root._visualIndex
                     ? root.selectedFontWeight : root.fontWeight
                 scale: root._pressedIndex === segmentDelegate.index ? 0.96 : 1.0
+                renderType: Foundation.AppTheme.textRenderType(labelText)
                 Behavior on color {
                     ColorAnimation { duration: Foundation.AppTheme.motionFast }
                 }
