@@ -252,18 +252,23 @@ QtObject {
     readonly property Text _textRendererProbe: Text {}
 
     function _transformListActive(transforms): bool {
+        // A transform can leave the list without notifying the Item. Keep
+        // observing both axes and later transforms even when an earlier one is active.
+        let active = false
         for (let i = 0; transforms && i < transforms.length; ++i) {
             const transform = transforms[i]
             if (transform instanceof Translate)
                 continue
-            if (transform instanceof Scale
-                    && transform.xScale === 1 && transform.yScale === 1)
-                continue
-            if (transform instanceof Rotation && transform.angle === 0)
-                continue
-            return true
+            if (transform instanceof Scale) {
+                const x = transform.xScale
+                const y = transform.yScale
+                if (x !== 1 || y !== 1)
+                    active = true
+            } else if (!(transform instanceof Rotation) || transform.angle !== 0) {
+                active = true
+            }
         }
-        return false
+        return active
     }
 
     // Item.transform has no change signal. Read the list in a synchronous
@@ -285,34 +290,38 @@ QtObject {
         return true
     }
 
-    function _checkTransforms(): void {
-        for (const [item, before] of _pendingTransforms) {
-            // A deleted item can leave a truthy wrapper without properties.
+    function _checkTransforms(pending, last): void {
+        if (pending !== _pendingTransforms)
+            return
+        // A callback already dequeued by Qt can run after another item
+        // queued its setup. Only check this callback's part of the batch.
+        // QV4 iterators can skip the next key after deletion. Walk a snapshot.
+        for (const [item, entry] of Array.from(pending)) {
             const after = item?.transform
-            if (!after)
-                continue
-            if (!_sameTransforms(before, after)) {
-                // A different map invalidates the binding only on a list change.
+            if (after && !_sameTransforms(entry.before, after)) {
                 _pendingTransforms = new Map()
                 return
             }
+            pending.delete(item)
+            if (entry === last)
+                break
         }
-        _pendingTransforms.clear()
     }
 
     function hasActiveTransform(item: Item): bool {
         let transforms = null
         _readTransforms(item, list => { transforms = list })
         const pending = _pendingTransforms
-        const before = pending.get(item)
-        if (before === undefined) {
-            if (!pending.size)
-                Qt.callLater(_checkTransforms)
-            pending.set(item, Array.from(transforms))
-        } else if (before && !_sameTransforms(before, transforms)) {
+        const entry = pending.get(item)
+        if (!entry) {
+            const snapshot = { before: Array.from(transforms) }
+            pending.set(item, snapshot)
+            // Qt coalesces repeated calls and keeps the last arguments.
+            Qt.callLater(_checkTransforms, pending, snapshot)
+        } else if (entry.before && !_sameTransforms(entry.before, transforms)) {
             // A second binding saw another list. Even if the first list is
             // restored before the deferred check, this binding must reread it.
-            pending.set(item, null)
+            entry.before = null
         }
         return _transformListActive(transforms)
     }

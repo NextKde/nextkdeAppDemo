@@ -48,6 +48,14 @@ Item {
     }
 
     Component {
+        id: hostFactory
+        Item {
+            property Scale stretch: Scale { xScale: 1.3 }
+            property Rotation turn: Rotation { angle: 8 }
+        }
+    }
+
+    Component {
         id: disposable
         Item {
             transform: Scale {}
@@ -135,6 +143,52 @@ Item {
             compare(second.evaluations.count, before)
             host.stretch.yScale = 1.1
             verify(first.transformed && second.transformed)
+        }
+
+        function test_setup_queued_before_binding_data() {
+            return [{ tag: "same-turn", nested: false }, { tag: "next-turn", nested: true }]
+        }
+
+        function test_setup_queued_before_binding(row) {
+            const host = createTemporaryObject(hostFactory, fixture)
+            let child = null
+            function bindChild() {
+                Qt.callLater(function() { host.transform = [host.stretch] })
+                child = createTemporaryObject(itemFactory, host, { observeParent: true })
+            }
+            // Another item's callback may be pending or already dequeued.
+            if (row.nested)
+                Qt.callLater(bindChild)
+            verify(createTemporaryObject(delegateFactory, fixture))
+            if (!row.nested)
+                bindChild()
+            settle()
+            settle()
+            verify(child && child.transformed)
+            host.stretch.xScale = 1
+            verify(!child.transformed)
+        }
+
+        function test_transform_notification_after_list_edit() {
+            const host = createTemporaryObject(hostFactory, fixture)
+            host.transform = [host.stretch, host.turn]
+            const child = createTemporaryObject(itemFactory, host, { observeParent: true })
+            settle()
+            verify(child.transformed)
+            host.transform = [host.turn]
+            host.turn.angle = 0
+            settle()
+            verify(!child.transformed)
+
+            const other = createTemporaryObject(hostFactory, fixture)
+            other.transform = [other.stretch]
+            const reader = createTemporaryObject(itemFactory, other, { observeParent: true })
+            settle()
+            verify(reader.transformed)
+            other.transform = []
+            other.stretch.yScale = 1.1
+            settle()
+            verify(!reader.transformed)
         }
 
         function test_unrelated_items_do_not_invalidate_a_live_binding() {
