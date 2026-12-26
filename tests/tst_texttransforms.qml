@@ -1,0 +1,170 @@
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import QtTest
+import "../shared/qml/foundation" as Foundation
+
+Item {
+    id: fixture
+    property int released: 0
+
+    Component {
+        id: itemFactory
+        Item {
+            id: item
+            property alias stretch: stretch
+            property alias turn: turn
+            property bool observeParent: false
+            property var evaluations: ({ count: 0 })
+            readonly property bool transformed: {
+                ++evaluations.count
+                const target = observeParent ? parent : item
+                return target !== null && Foundation.AppTheme.hasActiveTransform(target)
+            }
+            transform: [
+                Translate { x: 4 },
+                Scale { id: stretch },
+                Rotation { id: turn }
+            ]
+        }
+    }
+
+    Component {
+        id: completedFactory
+        Item {
+            id: target
+            property bool replace: false
+            property Scale stretch: Scale {}
+            property Rotation turn: Rotation { angle: 15 }
+            readonly property bool transformed: Foundation.AppTheme.hasActiveTransform(target)
+            transform: Translate { x: 4 }
+            Component.onCompleted: {
+                if (replace)
+                    transform = [turn]
+                else
+                    transform.push(stretch)
+            }
+        }
+    }
+
+    Component {
+        id: disposable
+        Item {
+            transform: Scale {}
+            Component.onDestruction: ++fixture.released
+        }
+    }
+
+    Component {
+        id: delegateFactory
+        Item {
+            readonly property bool transformed: Foundation.AppTheme.hasActiveTransform(this)
+        }
+    }
+
+    TestCase {
+        name: "TextTransformLifetime"
+        when: windowShown
+
+        function init() {
+            failOnWarning(/depends on non-|Binding loop|TypeError|ReferenceError|Unable to assign|Cannot assign/)
+        }
+
+        function settle() {
+            let done = false
+            Qt.callLater(function() {
+                Qt.callLater(function() { done = true })
+            })
+            tryVerify(() => done)
+        }
+
+        function test_explicit_transforms() {
+            const item = createTemporaryObject(itemFactory, fixture)
+            verify(item)
+            settle()
+            verify(!item.transformed)
+            item.stretch.xScale = 0.9
+            verify(item.transformed)
+            item.turn.angle = 10
+            item.stretch.xScale = 1
+            verify(item.transformed)
+            item.turn.angle = 0
+            verify(!item.transformed)
+            item.stretch.yScale = 1.1
+            verify(item.transformed)
+            item.stretch.yScale = 1
+            verify(!item.transformed)
+        }
+
+        function test_transforms_installed_during_completion() {
+            const appended = createTemporaryObject(completedFactory, fixture)
+            verify(appended)
+            settle()
+            verify(!appended.transformed)
+            appended.stretch.xScale = 1.1
+            verify(appended.transformed)
+            appended.stretch.xScale = 1
+            verify(!appended.transformed)
+
+            // Check equal-length replacement in its own event turn.
+            const replaced = createTemporaryObject(completedFactory, fixture, { replace: true })
+            verify(replaced)
+            settle()
+            verify(replaced.transformed)
+            replaced.turn.angle = 0
+            verify(!replaced.transformed)
+        }
+
+        function test_unrelated_items_do_not_invalidate_a_live_binding() {
+            const item = createTemporaryObject(itemFactory, fixture)
+            verify(item)
+            settle()
+            const before = item.evaluations.count
+            // Keep more than the former cache limit alive together. Clearing
+            // and repopulating the table used to invalidate even idle bindings.
+            for (let i = 0; i < 513; ++i)
+                verify(createTemporaryObject(delegateFactory, fixture))
+            settle()
+            compare(item.evaluations.count, before)
+            item.stretch.xScale = 1.1
+            verify(item.transformed)
+            item.stretch.xScale = 1
+            verify(!item.transformed)
+        }
+
+        function test_reparent_and_rename() {
+            const first = createTemporaryObject(itemFactory, fixture)
+            const second = createTemporaryObject(itemFactory, fixture)
+            verify(first && second)
+            const child = createTemporaryObject(itemFactory, first, { observeParent: true })
+            verify(child)
+            settle()
+            first.stretch.xScale = 1.1
+            verify(child.transformed)
+            child.parent = second
+            verify(!child.transformed)
+            const before = child.evaluations.count
+            first.stretch.xScale = 1
+            compare(child.evaluations.count, before)
+            second.objectName = "renamed"
+            second.turn.angle = 15
+            verify(child.transformed)
+            second.turn.angle = 0
+            verify(!child.transformed)
+        }
+
+        function inspectWithoutParent() {
+            const item = disposable.createObject(null)
+            verify(item)
+            verify(!Foundation.AppTheme.hasActiveTransform(item))
+        }
+
+        function test_inspection_does_not_retain_the_item() {
+            const before = fixture.released
+            inspectWithoutParent()
+            settle()
+            gc()
+            tryCompare(fixture, "released", before + 1)
+        }
+    }
+}

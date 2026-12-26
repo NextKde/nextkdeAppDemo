@@ -4,7 +4,6 @@ import QtQuick
 import "../i18n"
 
 QtObject {
-    id: theme
     // Qt.formatDate* uses the C locale; use the selected UI locale explicitly.
     readonly property var uiLocale: Qt.locale()
     function formatDate(date, format) {
@@ -250,11 +249,7 @@ QtObject {
     readonly property real hoverScale: reduceMotion ? 1 : 1.012
     readonly property real pressScale: reduceMotion ? 1 : 0.968
 
-    readonly property int _transformStateLimit: 512
     readonly property Text _textRendererProbe: Text {}
-    property var _transformStates: new Map()
-    property int _transformRevision: 0
-    property bool _transformTrimScheduled: false
 
     function _transformListActive(transforms): bool {
         for (let i = 0; transforms && i < transforms.length; ++i) {
@@ -271,69 +266,40 @@ QtObject {
         return false
     }
 
-    function _transformState(item: Item): var {
-        const key = String(item)
-        var state = _transformStates.get(key)
-        if (state && state.item === item)
-            return state
-        state = { item: item, active: false, watching: false }
-        _transformStates.set(key, state)
-        if (_transformStates.size > _transformStateLimit)
-            _scheduleTransformStateTrim()
-        Qt.callLater(function() { theme._watchTransforms(item, key, state) })
-        return state
-    }
+    // Item.transform has no change signal. Read the list in a synchronous
+    // handler and let the calling binding observe each transform's properties.
+    signal _readTransforms(Item item, var receive)
+    on_ReadTransforms: (item, receive) => receive(item.transform)
 
-    function _scheduleTransformStateTrim(): void {
-        if (_transformTrimScheduled)
-            return
-        _transformTrimScheduled = true
-        Qt.callLater(function() { theme._trimTransformStates() })
-    }
+    // Component.onCompleted can still populate or replace the list after a
+    // binding's first read. Keep snapshots only until the next event turn.
+    property var _pendingTransforms: new Map()
 
-    function _trimTransformStates(): void {
-        _transformTrimScheduled = false
-        if (_transformStates.size <= _transformStateLimit)
-            return
-        _transformStates.clear()
-        ++_transformRevision
-    }
-
-    function _watchTransforms(item: Item, key, state): void {
-        if (_transformStates.get(key) !== state || state.watching)
-            return
-        state.watching = true
-        const transforms = item.transform
-        for (let i = 0; transforms && i < transforms.length; ++i) {
-            const transform = transforms[i]
-            if (transform instanceof Scale) {
-                const refresh = function() { theme._refreshTransform(item, key, state) }
-                transform.xScaleChanged.connect(refresh)
-                transform.yScaleChanged.connect(refresh)
-            } else if (transform instanceof Rotation) {
-                transform.angleChanged.connect(
-                    function() { theme._refreshTransform(item, key, state) })
+    function _checkTransforms(): void {
+        for (const [item, before] of _pendingTransforms) {
+            // A deleted item can leave a truthy wrapper without properties.
+            const after = item?.transform
+            if (!after)
+                continue
+            if (before.length !== after.length || before.some((t, i) => t !== after[i])) {
+                // A different map invalidates the binding only on a list change.
+                _pendingTransforms = new Map()
+                return
             }
         }
-        _refreshTransform(item, key, state)
-    }
-
-    function _refreshTransform(item: Item, key, state): void {
-        if (_transformStates.get(key) !== state)
-            return
-        const active = _transformListActive(item.transform)
-        if (state.active === active)
-            return
-        state.active = active
-        ++_transformRevision
+        _pendingTransforms.clear()
     }
 
     function hasActiveTransform(item: Item): bool {
-        const state = _transformState(item)
-        // Item.transform has no change signal. The revision is the bindable
-        // dependency; the transform list itself is only read outside bindings.
-        const revision = _transformRevision
-        return revision >= 0 && state.active
+        let transforms = null
+        _readTransforms(item, list => { transforms = list })
+        const pending = _pendingTransforms
+        if (!pending.has(item)) {
+            if (!pending.size)
+                Qt.callLater(_checkTransforms)
+            pending.set(item, Array.from(transforms))
+        }
+        return _transformListActive(transforms)
     }
 
     function textRenderType(item: Item): int {
