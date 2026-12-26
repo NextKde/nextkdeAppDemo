@@ -275,13 +275,23 @@ QtObject {
     // binding's first read. Keep snapshots only until the next event turn.
     property var _pendingTransforms: new Map()
 
+    function _sameTransforms(before, after): bool {
+        if (!before || before.length !== after.length)
+            return false
+        for (let i = 0; i < before.length; ++i) {
+            if (before[i] !== after[i])
+                return false
+        }
+        return true
+    }
+
     function _checkTransforms(): void {
         for (const [item, before] of _pendingTransforms) {
             // A deleted item can leave a truthy wrapper without properties.
             const after = item?.transform
             if (!after)
                 continue
-            if (before.length !== after.length || before.some((t, i) => t !== after[i])) {
+            if (!_sameTransforms(before, after)) {
                 // A different map invalidates the binding only on a list change.
                 _pendingTransforms = new Map()
                 return
@@ -294,10 +304,15 @@ QtObject {
         let transforms = null
         _readTransforms(item, list => { transforms = list })
         const pending = _pendingTransforms
-        if (!pending.has(item)) {
+        const before = pending.get(item)
+        if (before === undefined) {
             if (!pending.size)
                 Qt.callLater(_checkTransforms)
             pending.set(item, Array.from(transforms))
+        } else if (before && !_sameTransforms(before, transforms)) {
+            // A second binding saw another list. Even if the first list is
+            // restored before the deferred check, this binding must reread it.
+            pending.set(item, null)
         }
         return _transformListActive(transforms)
     }

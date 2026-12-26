@@ -115,6 +115,28 @@ Item {
             verify(!replaced.transformed)
         }
 
+        function test_list_restored_after_second_binding() {
+            const host = createTemporaryObject(completedFactory, fixture)
+            verify(host)
+            settle()
+
+            host.transform = [host.stretch]
+            const first = createTemporaryObject(itemFactory, host, { observeParent: true })
+            verify(first && !first.transformed)
+            host.transform = [host.turn]
+            const second = createTemporaryObject(itemFactory, host, { observeParent: true })
+            verify(second)
+            host.transform = [host.stretch]
+            settle()
+
+            verify(!first.transformed && !second.transformed)
+            const before = second.evaluations.count
+            host.turn.angle = 30
+            compare(second.evaluations.count, before)
+            host.stretch.yScale = 1.1
+            verify(first.transformed && second.transformed)
+        }
+
         function test_unrelated_items_do_not_invalidate_a_live_binding() {
             const item = createTemporaryObject(itemFactory, fixture)
             verify(item)
