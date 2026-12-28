@@ -278,7 +278,7 @@ QtObject {
 
     // Component.onCompleted can still populate or replace the list after a
     // binding's first read. Keep snapshots only until the next event turn.
-    property var _pendingTransforms: new Map()
+    property var _pendingTransforms: ({ items: new Map(), serial: 0 })
 
     function _sameTransforms(before, after): bool {
         if (!before || before.length !== after.length)
@@ -290,21 +290,20 @@ QtObject {
         return true
     }
 
-    function _checkTransforms(pending, last): void {
+    function _checkTransforms(pending, cutoff): void {
         if (pending !== _pendingTransforms)
             return
-        // A callback already dequeued by Qt can run after another item
-        // queued its setup. Only check this callback's part of the batch.
         // QV4 iterators can skip the next key after deletion. Walk a snapshot.
-        for (const [item, entry] of Array.from(pending)) {
+        for (const [item, entry] of Array.from(pending.items)) {
             const after = item?.transform
             if (after && !_sameTransforms(entry.before, after)) {
-                _pendingTransforms = new Map()
+                _pendingTransforms = { items: new Map(), serial: 0 }
                 return
             }
-            pending.delete(item)
-            if (entry === last)
-                break
+            // A sibling may have read this same item after Qt dequeued us.
+            // Its setup can still change the list before the next check.
+            if (entry.lastRead <= cutoff)
+                pending.items.delete(item)
         }
     }
 
@@ -312,17 +311,19 @@ QtObject {
         let transforms = null
         _readTransforms(item, list => { transforms = list })
         const pending = _pendingTransforms
-        const entry = pending.get(item)
+        let entry = pending.items.get(item)
         if (!entry) {
-            const snapshot = { before: Array.from(transforms) }
-            pending.set(item, snapshot)
-            // Qt coalesces repeated calls and keeps the last arguments.
-            Qt.callLater(_checkTransforms, pending, snapshot)
+            entry = { before: Array.from(transforms) }
+            pending.items.set(item, entry)
         } else if (entry.before && !_sameTransforms(entry.before, transforms)) {
             // A second binding saw another list. Even if the first list is
             // restored before the deferred check, this binding must reread it.
             entry.before = null
         }
+        // Qt coalesces calls and keeps the last arguments. Renew the check
+        // even when a sibling already recorded the same transform list.
+        entry.lastRead = ++pending.serial
+        Qt.callLater(_checkTransforms, pending, entry.lastRead)
         return _transformListActive(transforms)
     }
 

@@ -146,7 +146,12 @@ Item {
         }
 
         function test_setup_queued_before_binding_data() {
-            return [{ tag: "same-turn", nested: false }, { tag: "next-turn", nested: true }]
+            return [
+                { tag: "same-turn", nested: false, shared: false },
+                { tag: "next-turn", nested: true, shared: false },
+                { tag: "same-turn-siblings", nested: false, shared: true },
+                { tag: "next-turn-siblings", nested: true, shared: true }
+            ]
         }
 
         function test_setup_queued_before_binding(row) {
@@ -156,17 +161,23 @@ Item {
                 Qt.callLater(function() { host.transform = [host.stretch] })
                 child = createTemporaryObject(itemFactory, host, { observeParent: true })
             }
-            // Another item's callback may be pending or already dequeued.
+            // Queue bindChild ahead of the first check in the nested case.
+            // A sibling reuses the host's pending snapshot before that check runs.
             if (row.nested)
                 Qt.callLater(bindChild)
-            verify(createTemporaryObject(delegateFactory, fixture))
+            const first = row.shared
+                ? createTemporaryObject(itemFactory, host, { observeParent: true })
+                : createTemporaryObject(delegateFactory, fixture)
+            verify(first && !first.transformed)
             if (!row.nested)
                 bindChild()
             settle()
             settle()
             verify(child && child.transformed)
+            compare(first.transformed, row.shared)
             host.stretch.xScale = 1
             verify(!child.transformed)
+            verify(!first.transformed)
         }
 
         function test_transform_notification_after_list_edit() {
