@@ -4,7 +4,6 @@ import QtQuick
 import "../i18n"
 
 QtObject {
-    id: theme
     // Qt.formatDate* uses the C locale; use the selected UI locale explicitly.
     readonly property var uiLocale: Qt.locale()
     function formatDate(date, format) {
@@ -250,90 +249,82 @@ QtObject {
     readonly property real hoverScale: reduceMotion ? 1 : 1.012
     readonly property real pressScale: reduceMotion ? 1 : 0.968
 
-    readonly property int _transformStateLimit: 512
     readonly property Text _textRendererProbe: Text {}
-    property var _transformStates: new Map()
-    property int _transformRevision: 0
-    property bool _transformTrimScheduled: false
 
     function _transformListActive(transforms): bool {
+        // A transform can leave the list without notifying the Item. Keep
+        // observing both axes and later transforms even when an earlier one is active.
+        let active = false
         for (let i = 0; transforms && i < transforms.length; ++i) {
             const transform = transforms[i]
             if (transform instanceof Translate)
                 continue
-            if (transform instanceof Scale
-                    && transform.xScale === 1 && transform.yScale === 1)
-                continue
-            if (transform instanceof Rotation && transform.angle === 0)
-                continue
-            return true
-        }
-        return false
-    }
-
-    function _transformState(item: Item): var {
-        const key = String(item)
-        var state = _transformStates.get(key)
-        if (state && state.item === item)
-            return state
-        state = { item: item, active: false, watching: false }
-        _transformStates.set(key, state)
-        if (_transformStates.size > _transformStateLimit)
-            _scheduleTransformStateTrim()
-        Qt.callLater(function() { theme._watchTransforms(item, key, state) })
-        return state
-    }
-
-    function _scheduleTransformStateTrim(): void {
-        if (_transformTrimScheduled)
-            return
-        _transformTrimScheduled = true
-        Qt.callLater(function() { theme._trimTransformStates() })
-    }
-
-    function _trimTransformStates(): void {
-        _transformTrimScheduled = false
-        if (_transformStates.size <= _transformStateLimit)
-            return
-        _transformStates.clear()
-        ++_transformRevision
-    }
-
-    function _watchTransforms(item: Item, key, state): void {
-        if (_transformStates.get(key) !== state || state.watching)
-            return
-        state.watching = true
-        const transforms = item.transform
-        for (let i = 0; transforms && i < transforms.length; ++i) {
-            const transform = transforms[i]
             if (transform instanceof Scale) {
-                const refresh = function() { theme._refreshTransform(item, key, state) }
-                transform.xScaleChanged.connect(refresh)
-                transform.yScaleChanged.connect(refresh)
-            } else if (transform instanceof Rotation) {
-                transform.angleChanged.connect(
-                    function() { theme._refreshTransform(item, key, state) })
+                const x = transform.xScale
+                const y = transform.yScale
+                if (x !== 1 || y !== 1)
+                    active = true
+            } else if (!(transform instanceof Rotation) || transform.angle !== 0) {
+                active = true
             }
         }
-        _refreshTransform(item, key, state)
+        return active
     }
 
-    function _refreshTransform(item: Item, key, state): void {
-        if (_transformStates.get(key) !== state)
+    // Item.transform has no change signal. Read the list in a synchronous
+    // handler and let the calling binding observe each transform's properties.
+    signal _readTransforms(Item item, var receive)
+    on_ReadTransforms: (item, receive) => receive(item.transform)
+
+    // Component.onCompleted can still populate or replace the list after a
+    // binding's first read. Keep snapshots only until the next event turn.
+    property var _pendingTransforms: ({ items: new Map(), serial: 0 })
+
+    function _sameTransforms(before, after): bool {
+        if (!before || before.length !== after.length)
+            return false
+        for (let i = 0; i < before.length; ++i) {
+            if (before[i] !== after[i])
+                return false
+        }
+        return true
+    }
+
+    function _checkTransforms(pending, cutoff): void {
+        if (pending !== _pendingTransforms)
             return
-        const active = _transformListActive(item.transform)
-        if (state.active === active)
-            return
-        state.active = active
-        ++_transformRevision
+        // QV4 iterators can skip the next key after deletion. Walk a snapshot.
+        for (const [item, entry] of Array.from(pending.items)) {
+            const after = item?.transform
+            if (after && !_sameTransforms(entry.before, after)) {
+                _pendingTransforms = { items: new Map(), serial: 0 }
+                return
+            }
+            // A sibling may have read this same item after Qt dequeued us.
+            // Its setup can still change the list before the next check.
+            if (entry.lastRead <= cutoff)
+                pending.items.delete(item)
+        }
     }
 
     function hasActiveTransform(item: Item): bool {
-        const state = _transformState(item)
-        // Item.transform has no change signal. The revision is the bindable
-        // dependency; the transform list itself is only read outside bindings.
-        const revision = _transformRevision
-        return revision >= 0 && state.active
+        let transforms = null
+        _readTransforms(item, list => { transforms = list })
+        const pending = _pendingTransforms
+        let entry = pending.items.get(item)
+        if (!entry) {
+            entry = { before: Array.from(transforms) }
+            pending.items.set(item, entry)
+        } else if (entry.before && !_sameTransforms(entry.before, transforms)) {
+            // A second binding saw another list. Even if the first list is
+            // restored before the deferred check, this binding must reread it.
+            entry.before = null
+        }
+        // Qt coalesces calls and keeps the last arguments. Renew the check
+        // even when a sibling already recorded the same transform list.
+        entry.lastRead = ++pending.serial
+        Qt.callLater(_checkTransforms, pending, entry.lastRead)
+        return _transformListActive(transforms)
     }
 
     function textRenderType(item: Item): int {
