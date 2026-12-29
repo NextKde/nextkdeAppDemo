@@ -34,6 +34,7 @@ KosKineticScroll 1.0 foundation/KosKineticScroll.qml
 singleton LiquidStyle 1.0 controls/LiquidStyle.qml
 LiquidBackdrop 1.0 controls/LiquidBackdrop.qml
 LiquidSurface 1.0 controls/LiquidSurface.qml
+LiquidSidebarSurface 1.0 controls/LiquidSidebarSurface.qml
 LiquidGlassNumber 1.0 controls/LiquidGlassNumber.qml
 LiquidCard 1.0 controls/LiquidCard.qml
 LiquidActionButton 1.0 controls/LiquidActionButton.qml

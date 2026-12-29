@@ -58,6 +58,7 @@ qt_add_qml_module(kos_ui
         controls/LiquidStyle.qml
         controls/LiquidBackdrop.qml
         controls/LiquidSurface.qml
+        controls/LiquidSidebarSurface.qml
         controls/LiquidGlassNumber.qml
         controls/LiquidOuterShadow.qml
         controls/LiquidCard.qml
