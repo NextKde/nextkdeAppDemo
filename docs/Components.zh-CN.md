@@ -171,6 +171,38 @@ Alpha 透明是独立操作。透出桌面时，窗口及父容器背景必须�
 进行分组，文字和交互内容保持不透明。Gallery 左侧导航按 GalleryDesign.zh-CN.md 的 `.95` 整块普通面板规则，
 用 QML 模糊其下方真实应用内容；窗口底色保持不透明，不透出或模糊桌面。
 
+## 贴边侧栏背景
+
+把 `LiquidSidebarSurface` 放在普通导航行下方。使用 `KosSidebar` 时设置
+`floating: false` 和 `surfaceColor: "transparent"`，再把背景作为第一个子项。
+宿主已有导航布局时可以直接放置背景。
+
+```qml
+LiquidSidebarSurface {
+    id: sidebar
+    width: 236
+    height: parent.height
+    surfaceColor: AppTheme.sidebar
+    backdrop: shelfUnderSidebar ? sharedBackdrop : null
+}
+```
+
+和工具栏共用一个 `LiquidBackdrop`，建议起点为 `resolutionScale: .5`、
+`maximumTextureSize: 1024`、`blur: available ? .45 : 0`。只采样同一窗口内
+不含侧栏及导航行的内容。正文保持原分辨率。隐藏、最小化或无人使用时停用采样。
+没有内容进入侧栏下方时传入 `null`。底色浅色 90%、深色 92%。采样失效、
+软件渲染或开启减少透明时使用实色底板。
+
+**可选的宿主集成。** 创建应用的 Qt QML 目标后引入
+`shared/platform/sidebar/KosSidebarBlur.cmake`，调用 `kos_add_sidebar_blur(my_app)`。
+创建窗口前设置 `QQuickWindow::setDefaultAlphaBuffer(true)`，在背景组件内添加
+`nativeBlur: KosSidebarBlur {}`，将窗口颜色绑定到
+`sidebar.nativeBlurActive ? "transparent" : AppTheme.window`。
+侧栏下方留空，窗口其他区域由应用不透明绘制。每个窗口只安排一个矩形模糊区域。
+适配器按逻辑坐标请求裁切后的区域，强度由 KWin 决定。应用不截取桌面。
+缺少 KF6 WindowSystem、Qt DBus、Wayland 或合成器支持时，适配器保持停用，
+应用内光学效果仍可独立工作。
+
 ## 链接静态模块
 
 在已有 Qt Quick 应用的 CMake 工程里，找到所需 Qt 组件并创建应用目标后：

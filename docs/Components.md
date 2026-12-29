@@ -201,6 +201,41 @@ Gallery's left navigation follows the in-window `.95` ordinary-panel contract
 in GalleryDesign.md: QML blur samples actual underlying app content, while the
 window stays opaque. This does not reveal or blur the desktop.
 
+## Edge-to-edge sidebar background
+
+Use `LiquidSidebarSurface` behind ordinary navigation rows. In `KosSidebar`, set
+`floating: false` and `surfaceColor: "transparent"`, then make the surface its
+first child. A host with an existing layout can place the surface directly.
+
+```qml
+LiquidSidebarSurface {
+    id: sidebar
+    width: 236
+    height: parent.height
+    surfaceColor: AppTheme.sidebar
+    backdrop: shelfUnderSidebar ? sharedBackdrop : null
+}
+```
+
+Share one `LiquidBackdrop` with the toolbar. Start with `resolutionScale: .5`,
+`maximumTextureSize: 1024` and `blur: available ? .45 : 0`. Keep the source in
+the same window, outside the sidebar and its navigation. Draw the page at full
+resolution. Disable the capture when hidden, minimized or unused. Omit the
+backdrop when there is no content beneath the sidebar. The surface uses 90%
+light and 92% dark tint. Failed sampling, software rendering and reduced
+transparency select the opaque base.
+
+**Optional host integration.** After creating the application's Qt QML target,
+include `shared/platform/sidebar/KosSidebarBlur.cmake` and call
+`kos_add_sidebar_blur(my_app)`. Set `QQuickWindow::setDefaultAlphaBuffer(true)`
+before creating the window and add `nativeBlur: KosSidebarBlur {}` on the surface.
+Bind the window color to `sidebar.nativeBlurActive ? "transparent" : AppTheme.window`.
+Keep all content outside the sidebar opaque and the strip underneath it clear.
+Use one rectangular blur owner per window. The adapter requests the clipped
+area in logical coordinates. KWin controls blur strength. The application never
+captures desktop pixels. Without KF6 WindowSystem, Qt DBus, Wayland or compositor
+support the adapter stays inactive. The in-window optics remain available.
+
 ## Link the static module
 
 In an existing Qt Quick application's CMake project, after finding the required Qt
