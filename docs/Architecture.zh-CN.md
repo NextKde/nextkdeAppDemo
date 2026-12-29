@@ -8,6 +8,7 @@
 | --- | --- |
 | `shared/qml/foundation` | AppTheme 语义颜色、应用安全控件、对话框和滚动 |
 | `shared/qml/controls` | 液态材质、输入及导航控件 |
+| `shared/platform/sidebar` | 宿主可选编译的 KF6 模糊适配器，管理单个侧栏区域 |
 | `shared/qml/i18n` | 可移植的翻译及区域设置辅助 |
 | `shared/qml/controls/shaders` | 可移植液态表面的 GLSL 及已提交 QSB |
 | `demo/gallery.qml` | 一个普通 Quickshell FloatingWindow，承载组件目录 |
@@ -33,7 +34,12 @@ Demo 不依赖其他工作区。Quickshell 源码导入必须通过 `Kos/Ui` 留
 独立 SidebarDemo 默认使用桌面模式：窗口底色透明，停用本地图片及其捕获，仅对材质背景
 分组设置 0.95 不透明度，文字保持不透明。窗口内背景模式在同一窗口绘制图片，
 再用 QML 采样实现光学。两种模式都不请求 KWin 特效，也不采集其他应用像素。
-普通透明窗口仍由系统合成器显示；真实桌面模糊或折射需要单独的可选适配层。
+普通透明窗口仍由系统合成器显示。
+
+应用可选择[接入侧栏适配器](Components.zh-CN.md#贴边侧栏背景)。
+QML 负责中性底色与同窗光学效果，宿主负责窗口 alpha 通道、采样源和导航。
+可选适配器不绘制内容，仅通过 KF6 为裁切后的侧栏区域请求 KWin 模糊。
+桌面像素与模糊半径始终由合成器管理。应用不采样或折射桌面。这条路径独立于演示程序。
 
 Gallery 左侧导航遵循 GalleryDesign.zh-CN.md 的 2026-10-27 规则：采用与窗口边缘衔接的整块普通面板，
 无悬浮卡片造型与容器级液态光学，仅背景不透明度为 0.95，通过 QML shader／MultiEffect 模糊同窗实际下层内容。
@@ -47,7 +53,7 @@ Gallery 左侧导航遵循 GalleryDesign.zh-CN.md 的 2026-10-27 规则：采用
 ## 应用接入
 
 AppTheme 提供语义颜色和动效。应用可通过已有属性注入偏好，本仓库不提供
-NextKde 平台服务、原生材质能力或偏好同步。业务操作及持久化状态属于应用宿主。
+NextKde 平台服务或偏好同步。原生能力取决于宿主。业务操作及持久化状态属于应用宿主。
 
 默认 CMake 只导出静态 `Kos.Ui` 模块，不编译 Gallery 可执行程序。
 Qt Quick 应用链接 `Kos::Ui` 和 `Kos::UiPlugin`；Quickshell 预览通过源码入口

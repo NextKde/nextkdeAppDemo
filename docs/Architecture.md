@@ -8,6 +8,7 @@
 | --- | --- |
 | `shared/qml/foundation` | Semantic AppTheme, application-safe controls, dialogs and scrolling |
 | `shared/qml/controls` | Liquid material, input and navigation controls |
+| `shared/platform/sidebar` | Optional, host-compiled KF6 blur adapter for one sidebar region |
 | `shared/qml/i18n` | Portable translation and locale helpers |
 | `shared/qml/controls/shaders` | GLSL and committed QSB assets for the portable liquid surface |
 | `demo/gallery.qml` | One ordinary Quickshell FloatingWindow hosting the catalogue |
@@ -38,7 +39,14 @@ image and its capture are disabled, and only the grouped material background has
 opacity 0.95. Text remains opaque. In Window scene mode, the image is drawn inside
 the same window and sampled for QML optics. Neither mode requests KWin effects or
 captures pixels from other applications. A compositor still displays normal window
-transparency. Real desktop blur/refraction would need a separate optional adapter.
+transparency.
+
+An application can opt into [the sidebar adapter](Components.md#edge-to-edge-sidebar-background).
+The QML surface owns the neutral background and same-window optics. The host owns
+the window alpha buffer, source and navigation. Its optional nonpainting adapter
+requests KWin blur for the clipped sidebar through KF6. The compositor retains
+desktop pixels and chooses the blur radius. The application never samples or
+refracts the desktop. This path is independent of the demos.
 
 Gallery navigation follows the 2026-10-27 contract in GalleryDesign.md: one continuous
 ordinary panel without floating geometry or container-level liquid optics,
@@ -57,7 +65,7 @@ See [Components](Components.md) for their individual backdrop contracts.
 
 AppTheme holds semantic colours and motion settings. An application may inject its
 own preferences through supported properties; this repository does not provide
-NextKde platform services, native material availability, or preference synchronization.
+NextKde platform services or preference synchronization. Native capabilities depend on the host.
 Business operations and persistent state belong to the application.
 
 The default CMake build only exports the static `Kos.Ui` module. It does not build a

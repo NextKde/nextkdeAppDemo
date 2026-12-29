@@ -53,7 +53,7 @@ Ask: **Does this component float above content?**
 | Answer | Material |
 | --- | --- |
 | Yes | Liquid Glass |
-| No | Ordinary material |
+| No | Ordinary material by default. The optional application sidebar finish applies only to its background. |
 
 Gallery uses **transparency between layers inside the application**. The original full-width rectangular floating region overlays real scrolling app content. At the top, the header and body form one ordinary surface with no shadow, highlight or dividing edge. Once actual content scrolls underneath, the floating material becomes 95% opaque with QML blur and no bottom shadow. Returning to the top restores the flat surface; the window always stays opaque.
 Keep the original decoration coordinates and avoid an inset rounded block. Top actions, selector and sidebar search retain their liquid finish.
@@ -69,7 +69,8 @@ Keep the original decoration coordinates and avoid an inset rounded block. Top a
 | Popover | Shared liquid material, 0.95 coverage | Ordinary buttons and list |
 | Original full-width rectangular floating region | 95% material opacity, QML blur of underlying app content, no bottom shadow | Decorations unchanged; top actions and selector use light liquid |
 | Embedded toolbar | Ordinary | Ordinary controls |
-| Left navigation | One ordinary background panel, `opacity: 0.95`, QML underlay blur; no container-level liquid effects | Ordinary directory rows; light liquid navigation search and action buttons; opaque text |
+| Gallery navigation | One ordinary panel with 95% background opacity and in-window QML blur | Plain directory rows, light liquid search and actions, opaque text |
+| Application sidebar | One flush `LiquidSidebarSurface` when opted in, with a neutral 90% light or 92% dark base over native blur | Flat navigation rows and opaque labels and icons |
 | Control center | Glass | Mostly ordinary controls |
 
 > **Generally emphasize one glass layer. Gallery explicitly combines its 95% in-window floating material with light liquid top controls, without another rounded header block or control shadows.**
@@ -97,13 +98,12 @@ the trigger is a search field, a button or a right-click gesture.
 - Keep the glass edge; do not add a blue/accent outline on focus or opening.
 
 This is the default for application integration and overrides generic advice
-that every control inside a floating layer should itself be liquid. The continuous
-sidebar retains its ordinary-panel contract below. Panel corner radii follow panel
+that every control inside a floating layer should itself be liquid. The sidebar is outside the floating-panel contract. See the two navigation cases below. Panel corner radii follow panel
 geometry; the capsule rule for liquid buttons does not apply to the whole panel.
 
 ### Left navigation material contract (2026-10-27)
 
-The sidebar is one continuous ordinary background panel adjoining the window
+Gallery's own navigation is one continuous ordinary background panel adjoining the window
 edges. Do not make it an inset floating card or a LiquidSurface container; no
 container-level refraction, highlights, rounded glass rims or floating shadows.
 Background `opacity: 0.95` and QML underlay blur are compositing rules, not a liquid
@@ -132,6 +132,32 @@ Navigation material opacity `.95` does not depend on the right header's
 at scroll origin. Reduced transparency, software rendering or a missing eligible
 same-window source uses a fully opaque navigation background and stops capture;
 text and interaction states remain readable.
+
+### Application sidebars
+
+Use one continuous background flush with the window edges. Keep frequent destinations
+easy to scan. The host owns navigation, selection, keyboard focus and accessibility.
+Keep existing dimensions when changing the finish. Use `KosSidebar.expandedWidth`
+(default `AppTheme.sidebarWidth`) or the existing host width. In the compact layout,
+use 30px rows without gaps, 12px Medium labels and a 2px vertical inset for the
+selected fill. Keep headings, hover, selection and press flat. Keep text and icons opaque.
+
+Applications can opt into [LiquidSidebarSurface](Components.md#edge-to-edge-sidebar-background)
+behind these rows. This is a NextKde design choice. It leaves the Gallery navigation,
+toolbars, floating panels and standalone SidebarDemo on their own material rules.
+
+- Use a neutral background. With native blur active and no content behind the
+  sidebar, its opacity is **90% in light mode and 92% in dark mode**. Only the
+  exposed strip reveals faint colors from the environment. The page stays opaque.
+- Where real app content moves underneath, use a shared, downsampled
+  `LiquidBackdrop` for gentle blur and weak edge refraction with 1× magnification.
+  Keep the page at full resolution. No desktop pixels enter the QML texture.
+- Keep the edge square. Avoid inset cards, bright rims, shadows, fixed gradients,
+  copied wallpaper, stretched page edges and decorative animation.
+- Native blur is optional and restricted to the visible sidebar. Without it,
+  keep an opaque base. Valid same-window content may still contribute. Reduced
+  transparency, the Qt Quick software backend or an invalid supplied source
+  requires a solid surface. Stop unused capture.
 
 ## Rule three: only three color families
 
@@ -308,9 +334,9 @@ this documentation update does not claim a completed implementation audit.
 
 ## States and review
 
-2026-10-27: updated the left navigation contract and companion documentation only.
-GalleryRoot still needs the actual underlay capture and `.95` ordinary navigation background;
-this rule revision does not claim implementation or runtime acceptance.
+Assess the Gallery navigation and the opt-in application background separately.
+The [sidebar checks](Components.md#sidebar-verification) cover native blur,
+in-window sampling, accessibility fallbacks and performance.
 
 Body 13, actions 28 high, search 30, navigation rows 30, list rows 32 and toolbar 48
 remain identical across materials. Button, input, placeholder and selector text use
