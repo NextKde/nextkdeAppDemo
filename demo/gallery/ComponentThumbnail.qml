@@ -21,6 +21,7 @@ Item {
             case "combo-box": return select
             case "segmented": return segmented
             case "bottom-navigation": return bottomNav
+            case "sidebar-surface":
             case "navigation": return sidebar
             case "empty-state": return empty
             case "scroll": return sidebar

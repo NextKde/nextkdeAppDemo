@@ -14,6 +14,10 @@ services, request KWin blur, or require the NextKde KWin plugin. The preview hos
 Quickshell for ordinary windows and source-code previews; the component library itself
 is portable Qt Quick.
 
+For [edge-to-edge application sidebars](docs/Components.md#edge-to-edge-sidebar-background),
+the host can optionally enable KWin's native regional blur on Wayland. The QML
+background works without KF6 and keeps app content separate from the desktop.
+
 ## Open a demo
 
 From this checkout, in a graphical VM session when runtime review is requested:

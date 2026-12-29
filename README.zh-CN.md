@@ -9,6 +9,9 @@
 也不需要 NextKde KWin 插件。预览宿主使用 Quickshell 提供普通窗口和源码预览，
 组件库本身是可移植的 Qt Quick 实现。
 
+[应用贴边侧栏](docs/Components.zh-CN.md#贴边侧栏背景)可由宿主选择接入
+KWin 在 Wayland 上的原生区域模糊。QML 侧栏不依赖 KF6，应用内采样与桌面合成相互独立。
+
 ## 打开 Demo
 
 需要运行验收时，在虚拟机图形会话中，从仓库根目录执行：

@@ -2,6 +2,7 @@ module kos.shared.controls
 singleton LiquidStyle 1.0 LiquidStyle.qml
 LiquidBackdrop 1.0 LiquidBackdrop.qml
 LiquidSurface 1.0 LiquidSurface.qml
+LiquidSidebarSurface 1.0 LiquidSidebarSurface.qml
 LiquidGlassNumber 1.0 LiquidGlassNumber.qml
 LiquidCard 1.0 LiquidCard.qml
 LiquidActionButton 1.0 LiquidActionButton.qml

@@ -171,6 +171,76 @@ Alpha 透明是独立操作。透出桌面时，窗口及父容器背景必须�
 进行分组，文字和交互内容保持不透明。Gallery 左侧导航按 GalleryDesign.zh-CN.md 的 `.95` 整块普通面板规则，
 用 QML 模糊其下方真实应用内容；窗口底色保持不透明，不透出或模糊桌面。
 
+## 贴边侧栏背景
+
+遵循[应用贴边侧栏规范](GalleryDesign.zh-CN.md#应用贴边侧栏)。
+可以沿用宿主现有导航布局，或将背景作为 `KosSidebar` 的第一个子项，
+沿用其默认展开宽度。示例中的 `shelfUnderSidebar` 与 `sharedBackdrop`
+由宿主提供。如果始终没有内容滑入侧栏下方，可以省略 `backdrop` 绑定。
+
+```qml
+KosSidebar {
+    floating: false
+    surfaceColor: "transparent"
+    LiquidSidebarSurface {
+        id: sidebar
+        anchors.fill: parent
+        backdrop: shelfUnderSidebar ? sharedBackdrop : null
+    }
+    // 在背景之后放置导航行。
+}
+```
+
+**同窗光学效果。** 侧栏和工具栏覆盖同一场景时，共用一个同级 `LiquidBackdrop`。
+建议以 `resolutionScale: .5`、`maximumTextureSize: 1024`（纹理最长边）、
+`blur: available ? .45 : 0` 为起点。这些设置仅用于光学纹理，
+正文与工具栏仍按原分辨率绘制。按真实坐标映射同窗内容，
+排除侧栏、导航、工具栏浮层及采样器自身。隐藏、最小化、开启减少透明或
+最后一个使用者不再需要纹理时停用采样。让 Qt 按场景变化刷新，
+不使用定时器或逐帧循环驱动更新。
+
+**可选原生模糊。** 宿主调用 `qt_add_qml_module` 创建应用 QML 目标后，
+引入 `shared/platform/sidebar/KosSidebarBlur.cmake` 并调用
+`kos_add_sidebar_blur(my_app)`。该函数在宿主目标中注册不绘制内容的
+`KosSidebarBlur` 类型。可移植的 `Kos.Ui` 模块不依赖 KWin。
+
+1. 创建第一个窗口前调用 `QQuickWindow::setDefaultAlphaBuffer(true)`。
+2. 在 `LiquidSidebarSurface` 中添加 `nativeBlur: KosSidebarBlur {}`，
+   将窗口颜色绑定到 `sidebar.nativeBlurActive ? "transparent" : AppTheme.window`。
+   侧栏正下方留空，正文其他像素均由应用不透明绘制。
+3. 每个窗口只设一个矩形模糊区域的管理者。适配器按逻辑坐标与窗口和裁切祖先求交，
+   几何或缩放变化后重新提交请求。通过 KF6 WindowSystem 指定区域，
+   模糊半径由 KWin 决定。不得修改系统设置、安装额外特效或把桌面复制到 QML 纹理。
+
+| 条件 | 预期结果 |
+| --- | --- |
+| 原生模糊生效，`backdrop: null` | `sampling` 为 false。只有中性侧栏底色透出环境色，浅色 90%、深色 92% 不透明。 |
+| 侧栏下方有有效内容 | 使用同窗纹理做弱边缘折射，放大倍率为 1。底色保持稳定，文字完全不透明。 |
+| 无原生模糊 | 底板实心，同窗采样仍可独立工作。 |
+| 减少透明、Qt Quick 软件后端或传入的采样源失效 | 纯色背景，停止侧栏采样。 |
+
+缺少 Linux、KF6 WindowSystem、Qt DBus 或 Wayland 支持时，可选适配器保持停用。
+KWin 或模糊协议不可用，窗口隐藏、最小化、全屏，或模糊区域完全被裁切时，
+适配器撤销原生模糊。`nativeBlurActive` 表示已请求模糊，合成器的实际输出须查看合成画面。
+
+### 侧栏验收
+
+在临时图形虚拟机或托管 CI 中，从仓库根目录运行 Qt 6 的
+`qmltestrunner -input tests/tst_sidebarsurface.qml`，再设置
+`QT_QUICK_BACKEND=software` 重跑。该测试以标记项代替原生适配器。
+验证原生路径须在接入了透明窗口的实际应用中进行。
+
+1. 使用合成彩色壁纸，保持侧栏下方无应用内容。在相同位置和尺寸下比较浅深色。
+   检查客户端纯底色区域的 alpha，浅色和深色分别约为 230/255、235/255，
+   允许一级取整误差。正文应为 255/255。通过 KWin 的整屏或区域合成截图观察
+   淡淡的环境色，不能从已合成的 PNG 推断客户端 alpha。
+2. 另起关闭模糊的隔离会话，两区都应为 255/255。再验证减少透明开关及恢复，
+   调整窗口大小、缩放比例、最小化并恢复，检查区域是否正确。
+   将真实内容滚入、滚出侧栏下方，确认工具栏与文字保持清晰。
+3. 在目标 GPU 上以相同缩放比例、内容和滚动路径比较开启效果与实色状态。
+   记录渲染器、静止时提交帧数、CPU/GPU 占用和滚动帧耗时。
+   软件渲染结果单列。仅凭静止帧数无法判断硬件 GPU 开销。
+
 ## 链接静态模块
 
 在已有 Qt Quick 应用的 CMake 工程里，找到所需 Qt 组件并创建应用目标后：

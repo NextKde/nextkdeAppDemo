@@ -201,6 +201,85 @@ Gallery's left navigation follows the in-window `.95` ordinary-panel contract
 in GalleryDesign.md: QML blur samples actual underlying app content, while the
 window stays opaque. This does not reveal or blur the desktop.
 
+## Edge-to-edge sidebar background
+
+Follow the [application sidebar design](GalleryDesign.md#application-sidebars).
+Use the existing host layout or make the surface the first child of `KosSidebar`.
+Keep its default expanded width. The host supplies `shelfUnderSidebar` and
+`sharedBackdrop` in this example. For a sidebar with no overlapping content,
+omit the `backdrop` binding.
+
+```qml
+KosSidebar {
+    floating: false
+    surfaceColor: "transparent"
+    LiquidSidebarSurface {
+        id: sidebar
+        anchors.fill: parent
+        backdrop: shelfUnderSidebar ? sharedBackdrop : null
+    }
+    // Place navigation rows after the background.
+}
+```
+
+**In-window optics.** Use one sibling `LiquidBackdrop` for the sidebar and
+toolbar when they cover the same scene. Start with `resolutionScale: .5`,
+`maximumTextureSize: 1024` (longest texture edge) and `blur: available ? .45 : 0`.
+These are host settings for the optical texture. Keep page and toolbar painting
+at full resolution. Map the actual scene in the same window. Exclude the sidebar,
+navigation, toolbar overlays and capture itself. Disable capture when hidden,
+minimized, reduced transparency is on or the last consumer no longer needs it.
+Let Qt propagate scene changes. Do not drive updates from a timer or frame loop.
+
+**Optional native blur.** In the host's QML target, after `qt_add_qml_module`,
+include `shared/platform/sidebar/KosSidebarBlur.cmake` and call
+`kos_add_sidebar_blur(my_app)`. This registers the nonpainting `KosSidebarBlur`
+type in that target. The portable `Kos.Ui` module has no KWin dependency.
+
+1. Before creating the first window, call `QQuickWindow::setDefaultAlphaBuffer(true)`.
+2. Inside `LiquidSidebarSurface`, add `nativeBlur: KosSidebarBlur {}`. Bind
+   the window color to `sidebar.nativeBlurActive ? "transparent" : AppTheme.window`.
+   Keep the strip underneath clear and every other pixel of the page opaque.
+3. Give one adapter ownership of the window's rectangular blur region. It clips
+   to the window and clipping ancestors in logical coordinates and reapplies the
+   request after geometry or scale changes. KF6 WindowSystem requests the region.
+   KWin chooses the blur radius. Never change system settings, install an effect
+   or copy the desktop into a QML texture.
+
+| Condition | Expected result |
+| --- | --- |
+| Native blur active, `backdrop: null` | `sampling` is false. Only the neutral sidebar base transmits the environment, with 90% light or 92% dark opacity. |
+| Valid content behind the strip | Use the same-window texture for weak edge refraction at 1× zoom. Keep the tint stable and labels fully opaque. |
+| No native blur | Keep an opaque base. Same-window sampling can still work. |
+| Reduced transparency, Qt Quick software backend or invalid supplied source | Solid background, no sidebar sampling. |
+
+The optional adapter is inactive without Linux, KF6 WindowSystem, Qt DBus or
+Wayland support. It also releases native blur when KWin or its blur protocol
+disappears, or the window is hidden, minimized, full-screen or fully clipped.
+`nativeBlurActive` describes the request. Only a composited screen capture
+shows what the compositor actually drew.
+
+### Sidebar verification
+
+Run in a disposable graphical VM or hosted CI. From the repository root, use
+Qt 6's `qmltestrunner -input tests/tst_sidebarsurface.qml` and repeat with
+`QT_QUICK_BACKEND=software`. The test uses a marker for the native adapter.
+For the real path, use a consuming application with a translucent window.
+
+1. Start with a synthetic multicolor wallpaper and no content under the sidebar.
+   Compare light and dark modes at fixed size and position. Check the client
+   background alpha on a clear patch (about 230/255 and 235/255, allowing one
+   level of rounding). The page must be 255/255. Inspect the actual KWin screen
+   or area capture for faint colors. Avoid inferring alpha from a flattened PNG.
+2. In a separate isolated session without blur, expect 255/255 in both areas.
+   Repeat with reduced transparency, then restore it. Check the region on resize,
+   scale changes and minimize/restore. Scroll a real item under the sidebar and
+   back out. Verify the toolbar and text remain sharp.
+3. On the target GPU, compare enabled and solid modes using the same display
+   scale, content and scroll path. Record the renderer, idle frame submissions,
+   CPU/GPU utilization and frame times during scrolling. Report software rendering
+   separately. An idle frame count alone cannot establish GPU cost.
+
 ## Link the static module
 
 In an existing Qt Quick application's CMake project, after finding the required Qt

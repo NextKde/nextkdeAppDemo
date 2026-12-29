@@ -84,6 +84,14 @@ export const entries = [
               ["text / checked / clicked()", "The host owns the selected destination.", "宿主维护当前页面，按钮显示选择并发出点击。"]]
     },
     {
+        id: "sidebar-surface", name: "Sidebar background", zh: "贴边侧栏背景", group: "navigation", type: "LiquidSidebarSurface",
+        summary: "Select a destination to change the content. Only the background samples the scene behind it.",
+        summaryZh: "选择导航项切换内容。只有背景采样下方场景，文字与图标保持清晰。",
+        source: "shared/qml/controls/LiquidSidebarSurface.qml", example: "SidebarSurfaceExample.qml",
+        api: [["backdrop / surfaceColor", "Share one in-window capture and choose a solid base color.", "复用窗口内采样并指定底色。"],
+              ["nativeBlur / nativeBlurActive", "Optional host adapter and its active state. The Gallery runs without an adapter.", "可选的宿主适配器及其生效状态。此示例未接入原生适配器。"]]
+    },
+    {
         id: "settings", name: "Settings groups", zh: "设置分组与条目", group: "layout", type: "SettingsGroup + SettingsItem",
         summary: "One shared settings hierarchy: a larger bold group title, compact named rows and optional smaller descriptions.",
         summaryZh: "统一设置层级：较大加粗的分组标题、紧凑的条目名称和可选的小字说明。",

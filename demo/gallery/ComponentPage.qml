@@ -158,7 +158,7 @@ ScrollView {
         Pane {
             Layout.fillWidth: true
             visible: !page.isRulesOnlyPage
-            padding: page.contentIndent
+            padding: previewBackdrop.isSidebar ? 0 : page.contentIndent
             clip: true
             implicitHeight: previewHost.implicitHeight + padding * 2
             background: GalleryBackdrop {
@@ -170,8 +170,13 @@ ScrollView {
             Controls.LiquidBackdrop {
                 id: previewBackdrop
                 sourceItem: previewScene
+                readonly property bool isSidebar: page.entry?.id === "sidebar-surface"
+                resolutionScale: isSidebar ? .5 : 1
+                maximumTextureSize: isSidebar ? 1024 : 2048
+                blur: isSidebar && available && !Ui.AppTheme.reduceTransparency ? .45 : 0
                 registerAsDefault: false
-                active: page.backgroundMode !== "desktop"
+                active: page.backgroundMode !== "desktop" && (!isSidebar
+                    || (page.visible && !Ui.AppTheme.reduceTransparency && GraphicsInfo.api !== GraphicsInfo.Software))
             }
             contentItem: Item {
                 id: previewHost
