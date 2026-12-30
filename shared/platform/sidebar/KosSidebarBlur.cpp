@@ -2,53 +2,59 @@
 
 #include <QQuickWindow>
 
-#if defined(KOS_HAVE_KWIN_BLUR) && defined(QT_FEATURE_wayland) && QT_FEATURE_wayland == 1
-#include <KWindowEffects>
-#include <QDBusConnectionInterface>
-#include <QDBusServiceWatcher>
+#if defined(KOS_HAVE_WAYLAND_BLUR) && defined(QT_FEATURE_wayland) && QT_FEATURE_wayland == 1
 #include <QtGui/qguiapplication_platform.h>
 #include <wayland-client.h>
+#define KOS_USE_WAYLAND_BLUR
+#endif
+
+#if defined(KOS_HAVE_X11_BLUR) && __has_include(<config-kwindowsystem.h>)
+#include <config-kwindowsystem.h>
+#if KWINDOWSYSTEM_HAVE_X11
+#include <KX11Extras>
+#define KOS_USE_X11_BLUR
+#endif
+#endif
+
+#if defined(KOS_USE_WAYLAND_BLUR) || defined(KOS_USE_X11_BLUR)
+#include <KWindowEffects>
+#include <QGuiApplication>
 #include <utility>
 
 KosSidebarBlur::KosSidebarBlur(QQuickItem *parent) : QQuickItem(parent)
 {
-    auto *wayland = qGuiApp->nativeInterface<QNativeInterface::QWaylandApplication>();
-    if (!wayland || !wayland->display())
-        return;
-
-    const auto bus = QDBusConnection::sessionBus();
-    if (!bus.interface())
-        return;
-    const auto service = QStringLiteral("org.kde.KWin");
-    auto *watcher = new QDBusServiceWatcher(service, bus, QDBusServiceWatcher::WatchForOwnerChange, this);
-    connect(watcher, &QDBusServiceWatcher::serviceOwnerChanged, this,
-            [this](const QString &, const QString &, const QString &owner) {
-        m_kwin = !owner.isEmpty();
-        sync();
-    });
-    m_kwin = bus.interface()->isServiceRegistered(service).value();
-
-    // KF6 reports availability but has no change signal. Observe only the
-    // announcement/removal of the protocols, leaving all binding to KF6.
-    KWindowEffects::isEffectAvailable(KWindowEffects::BlurBehind);
-    static constexpr wl_registry_listener listener = {
-        [](void *data, wl_registry *, quint32 name, const char *interface, quint32) {
-            if (qstrcmp(interface, "org_kde_kwin_blur_manager") && qstrcmp(interface, "ext_background_effect_manager_v1"))
-                return;
-            auto *self = static_cast<KosSidebarBlur *>(data);
-            self->m_managers.insert(name);
-            QMetaObject::invokeMethod(self, &KosSidebarBlur::sync, Qt::QueuedConnection);
-        },
-        [](void *data, wl_registry *, quint32 name) {
-            auto *self = static_cast<KosSidebarBlur *>(data);
-            if (self->m_managers.remove(name))
+#if defined(KOS_USE_X11_BLUR)
+    m_x11 = QGuiApplication::platformName() == QLatin1String("xcb");
+    if (m_x11)
+        connect(KX11Extras::self(), &KX11Extras::compositingChanged, this, &KosSidebarBlur::sync);
+#endif
+#if defined(KOS_USE_WAYLAND_BLUR)
+    if (auto *wayland = qGuiApp->nativeInterface<QNativeInterface::QWaylandApplication>();
+        wayland && wayland->display()) {
+        // Flatpak's session bus may hide org.kde.KWin. The compositor advertises
+        // its capabilities on this very connection. KF6 owns the protocol binding.
+        KWindowEffects::isEffectAvailable(KWindowEffects::BlurBehind);
+        static constexpr wl_registry_listener listener = {
+            [](void *data, wl_registry *, quint32 name, const char *interface, quint32) {
+                if (qstrcmp(interface, "org_kde_kwin_blur_manager") && qstrcmp(interface, "ext_background_effect_manager_v1"))
+                    return;
+                auto *self = static_cast<KosSidebarBlur *>(data);
+                self->m_managers.insert(name);
                 QMetaObject::invokeMethod(self, &KosSidebarBlur::sync, Qt::QueuedConnection);
-        }
-    };
-    m_registry = wl_display_get_registry(wayland->display());
-    if (!m_registry)
+            },
+            [](void *data, wl_registry *, quint32 name) {
+                auto *self = static_cast<KosSidebarBlur *>(data);
+                if (self->m_managers.remove(name))
+                    QMetaObject::invokeMethod(self, &KosSidebarBlur::sync, Qt::QueuedConnection);
+            }
+        };
+        m_registry = wl_display_get_registry(wayland->display());
+        if (m_registry)
+            wl_registry_add_listener(m_registry, &listener, this);
+    }
+#endif
+    if (!m_registry && !m_x11)
         return;
-    wl_registry_add_listener(m_registry, &listener, this);
     connect(this, &QQuickItem::windowChanged, this, &KosSidebarBlur::attach);
     connect(this, &QQuickItem::visibleChanged, this, &KosSidebarBlur::sync);
     connect(this, &QQuickItem::enabledChanged, this, &KosSidebarBlur::sync);
@@ -60,8 +66,10 @@ KosSidebarBlur::KosSidebarBlur(QQuickItem *parent) : QQuickItem(parent)
 KosSidebarBlur::~KosSidebarBlur()
 {
     attach(nullptr);
+#if defined(KOS_USE_WAYLAND_BLUR)
     if (m_registry)
         wl_registry_destroy(m_registry);
+#endif
 }
 
 void KosSidebarBlur::attach(QQuickWindow *window)
@@ -104,7 +112,12 @@ void KosSidebarBlur::sync()
     QRect next;
     // A delayed Wayland frame callback can temporarily clear isExposed()
     // while the window is still on screen. Keep its base alpha stable.
-    if (m_kwin && !m_managers.isEmpty() && w && w->isVisible() && w->handle()
+    bool available = !m_managers.isEmpty();
+#if defined(KOS_USE_X11_BLUR)
+    if (m_x11)
+        available = KX11Extras::compositingActive();
+#endif
+    if (available && w && w->isVisible() && w->handle()
         && w->visibility() != QWindow::Minimized && w->visibility() != QWindow::FullScreen
         && isVisible() && isEnabled() && w->format().alphaBufferSize() > 0
         && KWindowEffects::isEffectAvailable(KWindowEffects::BlurBehind)) {

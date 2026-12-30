@@ -36,5 +36,5 @@ private:
     qreal m_dpr = 0;
     wl_registry *m_registry = nullptr;
     QSet<quint32> m_managers;
-    bool m_kwin = false;
+    bool m_x11 = false;
 };
