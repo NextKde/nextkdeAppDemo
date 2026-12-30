@@ -219,8 +219,10 @@ KosSidebar {
 | 无原生模糊 | 底板实心，同窗采样仍可独立工作。 |
 | 减少透明、Qt Quick 软件后端或传入的采样源失效 | 纯色背景，停止侧栏采样。 |
 
-缺少 Linux、KF6 WindowSystem、Qt DBus 或 Wayland 支持时，可选适配器保持停用。
-KWin 或模糊协议不可用，窗口隐藏、最小化、全屏，或模糊区域完全被裁切时，
+在 Linux 上，适配器同时检查当前 Wayland 连接公布的协议和 KF6 WindowSystem 的实际能力。
+沙箱无需访问会话总线上的 `org.kde.KWin`。需要兼容 X11 合成的应用可显式使用
+`kos_add_sidebar_blur(my_app X11)`。能力不足时保持实色。
+模糊协议消失，窗口隐藏、最小化、全屏，或模糊区域完全被裁切时，
 适配器撤销原生模糊。`nativeBlurActive` 表示已请求模糊，合成器的实际输出须查看合成画面。
 
 ### 侧栏验收

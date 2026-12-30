@@ -80,6 +80,18 @@ than 4096×4096. Unknown/duplicate actions or invalid geometry reject the whole 
 never silently truncate it or draw a guessed arrangement. Maximize means restore
 when already maximized. More action types require explicit protocol evolution.
 
+## Optional host integration
+
+After `qt_add_qml_module`, include
+`shared/platform/windowcontrols/KosWindowControlsHost.cmake` and call
+`kos_add_window_controls(my_app)`. Use `KosWindowControlsHost` in the host module,
+setting `targetWindow` and the actual `actions`. The right-hand convention uses
+14 px circles, 22 × 22 hit targets, 6 px gaps and a 10.5 px right margin, centered
+vertically in the title bar. Do not add a second slot to that surface.
+The host reuses `KosWindowControls` and optionally loads `Kos.SurfaceShape`.
+Package a runtime-matched protocol module inside Flatpak. Missing modules and
+unacknowledged takeovers retain working shared client controls.
+
 ## Acceptance
 
 In a VM or hosted CI only, check three/one/zero buttons, reordered and resized

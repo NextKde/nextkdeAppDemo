@@ -253,9 +253,12 @@ type in that target. The portable `Kos.Ui` module has no KWin dependency.
 | No native blur | Keep an opaque base. Same-window sampling can still work. |
 | Reduced transparency, Qt Quick software backend or invalid supplied source | Solid background, no sidebar sampling. |
 
-The optional adapter is inactive without Linux, KF6 WindowSystem, Qt DBus or
-Wayland support. It also releases native blur when KWin or its blur protocol
-disappears, or the window is hidden, minimized, full-screen or fully clipped.
+On Linux the optional adapter checks the actual Wayland registry and KF6
+WindowSystem feature availability. A sandbox does not need session-bus access to
+`org.kde.KWin`. Hosts that also support composited X11 may opt in with
+`kos_add_sidebar_blur(my_app X11)`. Missing capabilities keep the base opaque.
+The adapter releases blur on protocol removal, hiding, minimization, full screen
+or complete clipping.
 `nativeBlurActive` describes the request. Only a composited screen capture
 shows what the compositor actually drew.
 

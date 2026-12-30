@@ -41,6 +41,16 @@ KWin 只画声明的圆点：背景透明，不采样标题栏、不画背景色
 
 当前 NextKde v2 支持零到三个唯一动作，圆点为 6–40 逻辑像素正方形，不允许重叠或越过窗口边界，整体包围区域不超过 4096×4096。未知/重复动作和无效几何拒绝整份列表，不能静默截断或猜布局。已最大化时，最大化动作执行还原。增加其他动作需要显式演进协议。
 
+## 可选的宿主接入
+
+在应用调用 `qt_add_qml_module` 之后引入
+`shared/platform/windowcontrols/KosWindowControlsHost.cmake`，调用
+`kos_add_window_controls(my_app)`。在宿主模块中使用 `KosWindowControlsHost`，
+提供 `targetWindow` 和实际 `actions`。右侧常规布局为 14 像素圆点、22 × 22
+命中框、6 像素间隔、右边距 10.5 像素，垂直居中于标题栏。不要再创建第二个槽。
+该包装只复用 `KosWindowControls` 和可选的 `Kos.SurfaceShape`。Flatpak 应在包内使用
+与运行时匹配的协议模块。缺少模块或合成器未确认接管时仍由公共按钮处理操作。
+
 ## 验收
 
 仅在虚拟机或托管 CI 验证：三个/一个/零个按钮、重排和尺寸变化、窗口间独立性、移除后的点击区域、实际窗口动作、开关变化、服务不可用回退，以及可选模块缺失时仍能启动应用。纯组件测试通过不等于合成器或 GPU 验收。NextKde 原生实现及虚拟机测试入口在其仓库的 `docs/CooperativeWindowControls.zh-CN.md` 和 `tests/cooperative-controls`。
