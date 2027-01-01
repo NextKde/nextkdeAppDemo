@@ -26,6 +26,7 @@ Item {
         name: "SidebarSurface"
         when: windowShown
         function cleanup() {
+            surface.ambientColor = false
             surface.nativeBlur = null
             surface.allowUnblurredTint = false
             surface.visible = true
@@ -102,6 +103,41 @@ Item {
             surface.enabled = true
             surface.visible = false
             verify(!surface.nativeTransparencyActive)
+            compare(surface.color.a, 1)
+        }
+        function test_ambientColor() {
+            surface.ambientColor = true
+            surface.allowUnblurredTint = true
+            surface.nativeBlur = noBlur
+            verify(!surface.nativeTransparencyActive)
+            compare(surface.color.a, 1)
+            surface.backdrop = capture
+            const api = surface.GraphicsInfo.api
+            if (api === GraphicsInfo.Software || api === GraphicsInfo.Unknown || api === GraphicsInfo.Null) {
+                verify(!surface.sampling)
+                return
+            }
+            tryCompare(surface, "sampling", true)
+            compare(surface.color.a, 1)
+            // The compositor may withdraw blur without warning. A changing
+            // capability must never expose unfiltered pixels in this mode.
+            surface.nativeBlur = marker
+            verify(!surface.nativeBlurActive && !surface.nativeTransparencyActive)
+            compare(surface.color.a, 1)
+            capture.active = false
+            tryCompare(surface, "sampling", false)
+            verify(!surface.nativeTransparencyActive)
+            compare(surface.color.a, 1)
+            Ui.AppTheme.appearanceMode = "dark"
+            capture.active = true
+            tryCompare(surface, "sampling", true)
+            surface.nativeBlur = null
+            surface.nativeBlur = marker
+            verify(!surface.nativeTransparencyActive)
+            fuzzyCompare(surface.tintStrength, .92, .001)
+            compare(surface.color.a, 1)
+            Ui.AppTheme.reduceTransparency = true
+            verify(!surface.nativeTransparencyActive && !surface.sampling)
             compare(surface.color.a, 1)
         }
         function test_reducedAndHidden() {
