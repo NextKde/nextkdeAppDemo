@@ -13,15 +13,18 @@ class KosSidebarBlur : public QQuickItem {
     Q_OBJECT
     QML_ELEMENT
     Q_PROPERTY(bool active READ active NOTIFY activeChanged FINAL)
+    Q_PROPERTY(bool composited READ composited NOTIFY compositedChanged FINAL)
 
 public:
     explicit KosSidebarBlur(QQuickItem *parent = nullptr);
     ~KosSidebarBlur() override;
 
     bool active() const { return !m_region.isEmpty(); }
+    bool composited() const { return m_composited; }
 
 signals:
     void activeChanged();
+    void compositedChanged();
 
 private:
     void attach(QQuickWindow *window);
@@ -37,4 +40,5 @@ private:
     wl_registry *m_registry = nullptr;
     QSet<quint32> m_managers;
     bool m_x11 = false;
+    bool m_composited = false;
 };

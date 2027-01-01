@@ -9,6 +9,13 @@ Item {
     Rectangle { id: scene; anchors.fill: parent; color: "coral" }
     Controls.LiquidBackdrop { id: capture; sourceItem: scene; registerAsDefault: false }
     Component { id: marker; Item { readonly property bool active: enabled } }
+    Component {
+        id: noBlur
+        Item {
+            readonly property bool active: false
+            readonly property bool composited: enabled && visible
+        }
+    }
     Controls.LiquidSidebarSurface {
         id: surface
         width: 160
@@ -20,6 +27,9 @@ Item {
         when: windowShown
         function cleanup() {
             surface.nativeBlur = null
+            surface.allowUnblurredTint = false
+            surface.visible = true
+            surface.enabled = true
             surface.backdrop = null
             capture.active = true
             Ui.AppTheme.reduceTransparency = false
@@ -47,7 +57,51 @@ Item {
             verify(surface.nativeBlurActive)
             capture.active = false
             tryCompare(surface, "sampling", false)
+            // Losing one optional source must not blank the other one.
+            verify(surface.nativeBlurActive && surface.nativeTransparencyActive)
+            fuzzyCompare(surface.color.a, .92, .001)
+            capture.active = true
+            tryCompare(surface, "sampling", true)
+            surface.backdrop = null
+            tryCompare(surface, "sampling", false)
+            fuzzyCompare(surface.color.a, .92, .001)
+        }
+        function test_translucencyNeedsBothOptInAndCompositor() {
+            Ui.AppTheme.appearanceMode = "light"
+            surface.allowUnblurredTint = true
+            verify(!surface.nativeTransparencyActive)
+            compare(surface.color.a, 1)
+            surface.allowUnblurredTint = false
+            surface.nativeBlur = noBlur
+            verify(!surface.nativeBlurActive && !surface.nativeTransparencyActive)
+            compare(surface.color.a, 1)
+            surface.allowUnblurredTint = true
+            const api = surface.GraphicsInfo.api
+            if (api === GraphicsInfo.Software || api === GraphicsInfo.Unknown || api === GraphicsInfo.Null) {
+                verify(!surface.nativeTransparencyActive)
+                compare(surface.color.a, 1)
+                return
+            }
+            tryCompare(surface, "nativeTransparencyActive", true)
             verify(!surface.nativeBlurActive)
+            fuzzyCompare(surface.color.a, .90, .001)
+            capture.active = false
+            surface.backdrop = capture
+            verify(!surface.sampling && surface.nativeTransparencyActive)
+            fuzzyCompare(surface.color.a, .90, .001)
+            Ui.AppTheme.appearanceMode = "dark"
+            fuzzyCompare(surface.color.a, .92, .001)
+            Ui.AppTheme.reduceTransparency = true
+            verify(!surface.nativeTransparencyActive)
+            compare(surface.color.a, 1)
+            Ui.AppTheme.reduceTransparency = false
+            tryCompare(surface, "nativeTransparencyActive", true)
+            surface.enabled = false
+            verify(!surface.nativeTransparencyActive)
+            compare(surface.color.a, 1)
+            surface.enabled = true
+            surface.visible = false
+            verify(!surface.nativeTransparencyActive)
             compare(surface.color.a, 1)
         }
         function test_reducedAndHidden() {

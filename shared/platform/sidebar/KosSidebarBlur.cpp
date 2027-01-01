@@ -112,15 +112,20 @@ void KosSidebarBlur::sync()
     QRect next;
     // A delayed Wayland frame callback can temporarily clear isExposed()
     // while the window is still on screen. Keep its base alpha stable.
-    bool available = !m_managers.isEmpty();
+    // A mapped Wayland window on our display already has a compositor.
+    // Blur managers advertise a separate, optional effect. X11 needs an
+    // explicit compositing manager for alpha to work.
+    bool canComposite = m_registry != nullptr;
+    bool hasBlurManager = !m_managers.isEmpty();
 #if defined(KOS_USE_X11_BLUR)
-    if (m_x11)
-        available = KX11Extras::compositingActive();
+    if (m_x11) {
+        canComposite = KX11Extras::compositingActive();
+        hasBlurManager = canComposite;
+    }
 #endif
-    if (available && w && w->isVisible() && w->handle()
+    if (canComposite && w && w->isVisible() && w->handle()
         && w->visibility() != QWindow::Minimized && w->visibility() != QWindow::FullScreen
-        && isVisible() && isEnabled() && w->format().alphaBufferSize() > 0
-        && KWindowEffects::isEffectAvailable(KWindowEffects::BlurBehind)) {
+        && isVisible() && isEnabled() && w->format().alphaBufferSize() > 0) {
         // KF6 takes logical client coordinates. An empty enabled region means
         // the entire window, so explicitly disable when clipped to nothing.
         auto bounds = mapRectToScene(boundingRect()).intersected(QRectF(QPointF(), w->size()));
@@ -131,16 +136,27 @@ void KosSidebarBlur::sync()
         if (!bounds.isEmpty())
             next = bounds.toAlignedRect();
     }
+    const bool composited = !next.isEmpty();
+    if (composited && (!hasBlurManager || !KWindowEffects::isEffectAvailable(KWindowEffects::BlurBehind)))
+        next = {};
+    // The QML surface clips to the usable alpha area. Changing clip calls
+    // sync() from watchParents(), so publish one coherent state before
+    // notifying bindings, including transitions out of fullscreen.
     const bool wasActive = active();
+    const bool alphaChanged = m_composited != composited;
     const qreal dpr = w ? w->devicePixelRatio() : 0;
-    if (next == m_region && (!wasActive || m_dpr == dpr))
+    const bool regionChanged = next != m_region || (wasActive && m_dpr != dpr);
+    if (!alphaChanged && !regionChanged)
         return;
+    m_composited = composited;
     m_region = next;
     m_dpr = dpr;
-    if (w)
+    if (w && regionChanged)
         KWindowEffects::enableBlurBehind(w, active(), QRegion(m_region));
     if (wasActive != active())
         emit activeChanged();
+    if (alphaChanged)
+        emit compositedChanged();
 }
 
 bool KosSidebarBlur::eventFilter(QObject *object, QEvent *event)
