@@ -152,6 +152,11 @@ toolbars, floating panels and standalone SidebarDemo on their own material rules
 - Where real app content moves underneath, use a shared, downsampled
   `LiquidBackdrop` for gentle blur and weak edge refraction with 1× magnification.
   Keep the page at full resolution. No desktop pixels enter the QML texture.
+- For broad cover color without external detail, set `ambientColor: true`
+  and keep the window base opaque. The 90%/92% values are neutral color
+  weights in this mode. No native blur is requested. With no overlapping
+  content, use the solid neutral surface. Check effect changes as well as
+  steady states, including the first visible frame and fullscreen exit.
 - Keep the edge square. Avoid inset cards, bright rims, shadows, fixed gradients,
   copied wallpaper, stretched page edges and decorative animation.
 - Restrict optional native blur to the visible sidebar. Without blur the base

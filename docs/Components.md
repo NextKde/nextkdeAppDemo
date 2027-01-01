@@ -222,6 +222,19 @@ KosSidebar {
 }
 ```
 
+**Diffuse sidebar color.** Set `ambientColor: true` to soften only content
+that actually moves beneath the sidebar. Keep the window base opaque. The
+surface ignores `nativeBlur` and `allowUnblurredTint` in this mode. A
+compositor can stop blurring before the application replaces a translucent
+buffer, briefly revealing text and icons underneath. Other modes retain
+their existing optional platform adapter.
+
+The neutral base contributes at least 90% in light mode and 92% in dark mode.
+Only while the same-window source is valid, the optical pass feeds a small
+strip (16 × 46 requested texels for 236 × 680), blurred at low resolution
+and smoothly enlarged. With no source, use the neutral base alone. Never
+stretch adjacent pixels, copy wallpaper or add a sampling timer.
+
 **In-window optics.** Use one sibling `LiquidBackdrop` for the sidebar and
 toolbar when they cover the same scene. Start with `resolutionScale: .5`,
 `maximumTextureSize: 1024` (longest texture edge) and `blur: available ? .45 : 0`.
