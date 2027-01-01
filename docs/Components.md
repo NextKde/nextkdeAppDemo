@@ -237,9 +237,14 @@ include `shared/platform/sidebar/KosSidebarBlur.cmake` and call
 type in that target. The portable `Kos.Ui` module has no KWin dependency.
 
 1. Before creating the first window, call `QQuickWindow::setDefaultAlphaBuffer(true)`.
-2. Inside `LiquidSidebarSurface`, add `nativeBlur: KosSidebarBlur {}`. Bind
-   the window color to `sidebar.nativeBlurActive ? "transparent" : AppTheme.window`.
+2. Inside `LiquidSidebarSurface`, add `nativeBlur: KosSidebarBlur {}`.
+   Keep the window clear color transparent for its entire lifetime. Use a
+   solid background item with `visible: !sidebar.nativeTransparencyActive`
+   for fallback. Switching the window color to opaque can leave a stale
+   Wayland opaque region after a resize or a fullscreen transition.
    Keep the strip underneath clear and every other pixel of the page opaque.
+   Set `allowUnblurredTint: true` only if the host accepts faint, unblurred
+   background detail when compositing is available without a blur manager.
 3. Give one adapter ownership of the window's rectangular blur region. It clips
    to the window and clipping ancestors in logical coordinates and reapplies the
    request after geometry or scale changes. KF6 WindowSystem requests the region.
@@ -250,13 +255,14 @@ type in that target. The portable `Kos.Ui` module has no KWin dependency.
 | --- | --- |
 | Native blur active, `backdrop: null` | `sampling` is false. Only the neutral sidebar base transmits the environment, with 90% light or 92% dark opacity. |
 | Valid content behind the strip | Use the same-window texture for weak edge refraction at 1× zoom. Keep the tint stable and labels fully opaque. |
-| No native blur | Keep an opaque base. Same-window sampling can still work. |
-| Reduced transparency, Qt Quick software backend or invalid supplied source | Solid background, no sidebar sampling. |
+| No native blur | The default base is opaque. Hosts that opt in can keep the same tint on a composited alpha window. No blur is requested. |
+| Invalid or inactive content source | Disable same-window optics and keep the current base. |
+| Reduced transparency or Qt Quick software backend | Solid background, no sidebar sampling. |
 
 On Linux the optional adapter checks the actual Wayland registry and KF6
 WindowSystem feature availability. A sandbox does not need session-bus access to
 `org.kde.KWin`. Hosts that also support composited X11 may opt in with
-`kos_add_sidebar_blur(my_app X11)`. Missing capabilities keep the base opaque.
+`kos_add_sidebar_blur(my_app X11)`. The base stays opaque without a usable alpha surface.
 The adapter releases blur on protocol removal, hiding, minimization, full screen
 or complete clipping.
 `nativeBlurActive` describes the request. Only a composited screen capture
@@ -274,7 +280,8 @@ For the real path, use a consuming application with a translucent window.
    background alpha on a clear patch (about 230/255 and 235/255, allowing one
    level of rounding). The page must be 255/255. Inspect the actual KWin screen
    or area capture for faint colors. Avoid inferring alpha from a flattened PNG.
-2. In a separate isolated session without blur, expect 255/255 in both areas.
+2. In an isolated session without blur, verify 255/255 by default and
+   230/255 or 235/255 with opt-in on a composited window. Keep the page opaque.
    Repeat with reduced transparency, then restore it. Check the region on resize,
    scale changes and minimize/restore. Scroll a real item under the sidebar and
    back out. Verify the toolbar and text remain sharp.

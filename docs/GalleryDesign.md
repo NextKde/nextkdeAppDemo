@@ -154,10 +154,11 @@ toolbars, floating panels and standalone SidebarDemo on their own material rules
   Keep the page at full resolution. No desktop pixels enter the QML texture.
 - Keep the edge square. Avoid inset cards, bright rims, shadows, fixed gradients,
   copied wallpaper, stretched page edges and decorative animation.
-- Native blur is optional and restricted to the visible sidebar. Without it,
-  keep an opaque base. Valid same-window content may still contribute. Reduced
-  transparency, the Qt Quick software backend or an invalid supplied source
-  requires a solid surface. Stop unused capture.
+- Restrict optional native blur to the visible sidebar. Without blur the base
+  defaults to opaque. A host may opt into the same neutral tint on a composited
+  alpha window. An unavailable content source stops only in-window refraction.
+  Use a solid surface with reduced transparency or the Qt Quick software backend.
+  Stop unused capture.
 
 ## Rule three: only three color families
 
