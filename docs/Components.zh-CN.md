@@ -201,6 +201,20 @@ KosSidebar {
 在低分辨率下柔化后平滑放大。无来源时保持中性实色。不要拉伸相邻内容、
 复制壁纸或定时采样。
 
+**可选的壁纸色板。** 在环境色模式下，宿主可通过 `wallpaperColors` 传入已确认壁纸的两种不透明颜色。
+真实滑入的封面优先。仅在需要时创建 8 × 16 的小色场，用两团大范围柔和颜色共用原来的
+10% 或 8% 配额。没有有效色板、减少透明或软件渲染时保持中性实色。
+色场不读取图片、不使用动画或逐帧计时器。不可用主题强调色冒充壁纸颜色。
+
+Linux 宿主可选择在定义 QML 目标后包含 `shared/platform/sidebar/KosWallpaperPalette.cmake`，
+调用 `kos_add_wallpaper_palette(my_app)` 并绑定 `wallpaperColors: KosWallpaperPalette.colors`。
+桌面需单独提供同名会话总线服务与接口 `org.nextkde.WallpaperPalette1`，对象路径
+`/org/nextkde/WallpaperPalette1`。只读方法 `Read() → ay` 返回两个 sRGB 三元组共六字节或空数组。
+缓存变化后通过 `Changed(ay)` 直接发送同一份颜色数据。客户端不会拉起服务，服务离线后丢弃旧色板。
+此功能在 Flatpak 中只需要 `--talk-name=org.nextkde.WallpaperPalette1`。没有服务或授权时按无色板处理。
+不应添加桌面配置、壁纸文件或整个总线的访问权限。仅支持该接口的桌面才会提供壁纸色。
+旧桌面上没有应用内内容覆盖时，侧栏保持中性底色。
+
 **同窗光学效果。** 侧栏和工具栏覆盖同一场景时，共用一个同级 `LiquidBackdrop`。
 建议以 `resolutionScale: .5`、`maximumTextureSize: 1024`（纹理最长边）、
 `blur: available ? .45 : 0` 为起点。这些设置仅用于光学纹理，

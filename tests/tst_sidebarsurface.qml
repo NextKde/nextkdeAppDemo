@@ -27,6 +27,7 @@ Item {
         when: windowShown
         function cleanup() {
             surface.ambientColor = false
+            surface.wallpaperColors = []
             surface.nativeBlur = null
             surface.allowUnblurredTint = false
             surface.visible = true
@@ -139,6 +140,64 @@ Item {
             Ui.AppTheme.reduceTransparency = true
             verify(!surface.nativeTransparencyActive && !surface.sampling)
             compare(surface.color.a, 1)
+        }
+        function test_wallpaperMetadata() {
+            Ui.AppTheme.appearanceMode = "light"
+            surface.wallpaperColors = [Qt.rgba(1, 0, 0, 1), Qt.rgba(0, 0, 1, 1)]
+            verify(!surface.wallpaperActive)
+            surface.ambientColor = true
+            const api = surface.GraphicsInfo.api
+            const accelerated = api !== GraphicsInfo.Software && api !== GraphicsInfo.Null && api !== GraphicsInfo.Unknown
+            tryCompare(surface, "wallpaperActive", accelerated)
+            compare(surface.color.a, 1)
+            verify(!surface.sampling && !surface.nativeTransparencyActive)
+            surface.backdrop = capture
+            tryCompare(surface, "sampling", accelerated)
+            verify(!surface.wallpaperActive)
+            surface.backdrop = null
+            tryCompare(surface, "wallpaperActive", accelerated)
+            Ui.AppTheme.appearanceMode = "dark"
+            fuzzyCompare(surface.tintStrength, .92, .001)
+            Ui.AppTheme.reduceTransparency = true
+            verify(!surface.wallpaperActive)
+            Ui.AppTheme.reduceTransparency = false
+            surface.enabled = false
+            verify(!surface.wallpaperActive)
+            surface.enabled = true
+            surface.visible = false
+            verify(!surface.wallpaperActive)
+            surface.visible = true
+            tryCompare(surface, "wallpaperActive", accelerated)
+            for (const unsuitable of [["red", "transparent"], ["red"], ["red", "blue", "yellow"], []]) {
+                surface.wallpaperColors = unsuitable
+                verify(!surface.wallpaperActive)
+                compare(surface.color.a, 1)
+            }
+        }
+        function test_wallpaperSwap() {
+            Ui.AppTheme.appearanceMode = "light"
+            surface.ambientColor = true
+            surface.wallpaperColors = ["#f92612", "#e8295e"]
+            const api = surface.GraphicsInfo.api
+            if (api === GraphicsInfo.Software || api === GraphicsInfo.Unknown || api === GraphicsInfo.Null) {
+                verify(!surface.wallpaperActive)
+                return
+            }
+            tryCompare(surface, "wallpaperActive", true)
+            function top() { return grabImage(surface).pixel(95, 32) }
+            function warm() { const c = top(); return c.r > .25 && c.a === 1 }
+            function cool() { const c = top(); return c.r < .19 && c.b > .44 && c.a === 1 }
+            tryVerify(warm)
+            surface.wallpaperColors = ["#0057f1", "#007ecd"]
+            tryVerify(cool)
+            surface.wallpaperColors = []
+            tryCompare(surface, "wallpaperActive", false)
+            surface.wallpaperColors = ["#f92612", "#e8295e"]
+            tryVerify(warm)
+            Ui.AppTheme.reduceTransparency = true
+            tryVerify(function() { return Math.abs(top().r - .2) < .01 })
+            Ui.AppTheme.reduceTransparency = false
+            tryVerify(warm)
         }
         function test_reducedAndHidden() {
             surface.nativeBlur = marker
