@@ -155,7 +155,8 @@ toolbars, floating panels and standalone SidebarDemo on their own material rules
 - For broad cover color without external detail, set `ambientColor: true`
   and keep the window base opaque. The 90%/92% values are neutral color
   weights in this mode. No native blur is requested. With no overlapping
-  content, use the solid neutral surface. Check effect changes as well as
+  content, a host may supply two confirmed wallpaper colors. Use a solid neutral
+  surface when they are unavailable. Check effect changes as well as
   steady states, including the first visible frame and fullscreen exit.
 - Keep the edge square. Avoid inset cards, bright rims, shadows, fixed gradients,
   copied wallpaper, stretched page edges and decorative animation.

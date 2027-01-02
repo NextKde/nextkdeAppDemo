@@ -235,6 +235,27 @@ strip (16 × 46 requested texels for 236 × 680), blurred at low resolution
 and smoothly enlarged. With no source, use the neutral base alone. Never
 stretch adjacent pixels, copy wallpaper or add a sampling timer.
 
+**Optional wallpaper palette.** In ambient mode, pass exactly two opaque
+colors from the confirmed wallpaper in `wallpaperColors`. Actual artwork wins.
+An 8 × 16 field is created only while needed. It has two broad, overlapping
+areas of color and uses the same 10% or 8% budget. A missing or invalid pair,
+reduced transparency and software rendering leave a neutral background.
+The field has no image source, animation or frame timer. Visibility and
+window size do not change the source colors. Do not substitute a theme accent.
+
+An opt-in Linux host may include `shared/platform/sidebar/KosWallpaperPalette.cmake`
+after its QML target, call `kos_add_wallpaper_palette(my_app)`, then bind
+`wallpaperColors: KosWallpaperPalette.colors`. A shell must explicitly provide
+the session bus name and interface `org.nextkde.WallpaperPalette1`, object
+`/org/nextkde/WallpaperPalette1`. Its read-only `Read() → ay` returns two sRGB
+triples (six bytes) or no bytes. Send `Changed(ay)` with that same value after replacing the cache.
+The client never starts a service and drops state on loss of ownership.
+A Flatpak client needs only `--talk-name=org.nextkde.WallpaperPalette1`
+for this feature. Without the bridge or permission it works without color
+metadata. Never add access to desktop settings, wallpaper files or a whole bus.
+Only a shell with a compatible wallpaper publisher supplies these colors.
+Older desktops keep the neutral surface when there is no artwork.
+
 **In-window optics.** Use one sibling `LiquidBackdrop` for the sidebar and
 toolbar when they cover the same scene. Start with `resolutionScale: .5`,
 `maximumTextureSize: 1024` (longest texture edge) and `blur: available ? .45 : 0`.

@@ -15,6 +15,13 @@ Rectangle {
     // Keep the ambient mode opaque even while a compositor changes effects.
     // A blur manager can disappear before a translucent buffer is replaced.
     property bool ambientColor: false
+    // Opt-in, host-supplied metadata. An empty pair is the default. Never
+    // interpret a theme accent or an image URL as a wallpaper palette.
+    property list<color> wallpaperColors: []
+    readonly property bool wallpaperActive: ambientColor && _effectsAllowed && !sampling
+        && Window.window?.visible === true && Window.window.visibility !== Window.Minimized
+        && wallpaperColors.length === 2
+        && wallpaperColors[0].a === 1 && wallpaperColors[1].a === 1
     property bool allowUnblurredTint: false
     readonly property bool nativeTransparencyActive: nativeBlurActive
         || (!ambientColor && allowUnblurredTint && platform.enabled && platform.item?.composited === true)
@@ -39,6 +46,50 @@ Rectangle {
         sourceComponent: root.nativeBlur
         // Invalid or idle content affects only the same-window optics.
         enabled: root._effectsAllowed
+    }
+
+    // Two broad lobes of the host's colors, sampled once per change. Keep
+    // the base fully opaque. This texture and the artwork pass are exclusive.
+    Loader {
+        anchors.fill: parent
+        active: root.wallpaperActive
+        sourceComponent: Item {
+            id: field
+            Canvas {
+                id: mesh
+                width: 8; height: 16
+                smooth: true
+                opacity: 1 - root.tintStrength
+                transform: Scale {
+                    xScale: field.width / mesh.width
+                    yScale: field.height / mesh.height
+                }
+                Connections {
+                    target: root
+                    function onWallpaperColorsChanged() { mesh.requestPaint() }
+                }
+                onPaint: {
+                    if (!root.wallpaperActive)
+                        return
+                    const first = root.wallpaperColors[0]
+                    const second = root.wallpaperColors[1]
+                    const ctx = getContext("2d")
+                    for (let y = 0; y < height; ++y) {
+                        const v = (y + .5) / height
+                        for (let x = 0; x < width; ++x) {
+                            const u = (x + .5) / width
+                            const a = Math.exp(-.84 * u * u - 5.2 * (v - .16) ** 2)
+                            const b = Math.exp(-.84 * (1 - u) ** 2 - 5.2 * (v - .84) ** 2)
+                            const t = b / (a + b)
+                            ctx.fillStyle = Qt.rgba(first.r + t * (second.r - first.r),
+                                                    first.g + t * (second.g - first.g),
+                                                    first.b + t * (second.b - first.b), 1)
+                            ctx.fillRect(x, y, 1, 1)
+                        }
+                    }
+                }
+            }
+        }
     }
 
     // In ambient mode this is exclusively a low-resolution texture source.
